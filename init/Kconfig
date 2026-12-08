@@ -218,6 +218,54 @@ config DEFAULT_HOSTNAME
 	  but you may wish to use a different default here to make a minimal
 	  system more usable with less configuration.
 
+choice
+	prompt "Fake uname release for BPF loaders"
+	default FAKE_UNAME_5_4
+	help
+	  Spoof uname release string for Android BPF loaders (bpfloader,
+	  netbpfload, netd, uprobestats).
+
+config FAKE_UNAME_NONE
+	bool "None"
+	help
+	  Don't spoof uname version.
+
+config FAKE_UNAME_5_4
+	bool "5.4"
+
+config FAKE_UNAME_5_10
+	bool "5.10"
+
+config FAKE_UNAME_5_15
+	bool "5.15"
+
+config FAKE_UNAME_6_1
+	bool "6.1"
+
+config FAKE_UNAME_6_6
+	bool "6.6"
+
+config FAKE_UNAME_6_12
+	bool "6.12"
+
+endchoice
+
+config PSI
+	bool "Pressure stall information tracking"
+	default y
+	help
+	  Collect metrics that indicate how overcommitted the CPU, memory,
+	  and IO capacity are in the system (procfs compatibility for Android).
+
+config PSI_DEFAULT_DISABLED
+	bool "Require boot parameter to enable pressure stall information tracking"
+	default n
+	depends on PSI
+	help
+	  If set, pressure stall information tracking will be disabled
+	  per default but can be enabled through passing psi=1 on the
+	  kernel command line during boot.
+
 config SWAP
 	bool "Support for paging of anonymous memory (swap)"
 	depends on MMU && BLOCK

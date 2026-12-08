@@ -1702,7 +1702,8 @@ int decon_wait_for_vsync(struct decon_device *decon, u32 timeout)
 			decon_err("decon%d wait for vsync timeout\n", decon->id);
 		}
 
-		return -ETIMEDOUT;
+		decon->ignore_vsync = true;
+		return 0;
 	}
 
 wait_exit:

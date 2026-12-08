@@ -1,0 +1,139 @@
+name: Build HeroGrace Kernel (herolte)
+
+on:
+  push:
+    branches:
+      - stable
+      - OneUI-8-exp
+      - main
+  workflow_dispatch:
+    inputs:
+      dtb_variant:
+        description: 'DTB variant (Treble for OneUI 7/8/8.5, Oneui for legacy OneUI)'
+        required: true
+        default: 'Treble'
+        type: choice
+        options:
+          - Treble
+          - Oneui
+      selinux_permissive:
+        description: 'Enable SELinux Permissive (CONFIG_ALWAYS_PERMISSIVE=y)'
+        required: true
+        default: true
+        type: boolean
+      enable_ksu:
+        description: 'Enable KernelSU-Next + SUSFS (CONFIG_KSU=y)'
+        required: true
+        default: true
+        type: boolean
+
+jobs:
+  build-herolte:
+    runs-on: ubuntu-22.04
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          submodules: recursive
+
+      - name: Install build dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y \
+            bc bison build-essential ccache cpio flex \
+            gcc-aarch64-linux-gnu binutils-aarch64-linux-gnu \
+            libelf-dev libssl-dev python3 python-is-python3 \
+            unzip zip xz-utils curl git
+
+      - name: Download Proton Clang 13
+        run: |
+          mkdir -p "$HOME/toolchain/proton-clang"
+          git clone --depth=1 https://github.com/kdrag0n/proton-clang.git "$HOME/toolchain/proton-clang"
+
+      - name: Prepare defconfig for herolte
+        run: |
+          cp -f arch/arm64/configs/exynos8890_defconfig arch/arm64/configs/herolte_ci_defconfig
+          cat arch/arm64/configs/hero_defconfig >> arch/arm64/configs/herolte_ci_defconfig
+          cat arch/arm64/configs/oneui_defconfig >> arch/arm64/configs/herolte_ci_defconfig
+          cat arch/arm64/configs/cronos_defconfig >> arch/arm64/configs/herolte_ci_defconfig
+          echo "CONFIG_HALL_EVENT_REVERSE=y" >> arch/arm64/configs/herolte_ci_defconfig
+
+          if [ "${{ inputs.selinux_permissive || 'true' }}" = "true" ]; then
+            echo "CONFIG_ALWAYS_PERMISSIVE=y" >> arch/arm64/configs/herolte_ci_defconfig
+          fi
+
+          if [ "${{ inputs.enable_ksu || 'true' }}" = "true" ]; then
+            echo "CONFIG_KSU=y" >> arch/arm64/configs/herolte_ci_defconfig
+            echo "CONFIG_KSU_MANUAL_HOOK=y" >> arch/arm64/configs/herolte_ci_defconfig
+            echo "CONFIG_KSU_SUSFS=y" >> arch/arm64/configs/herolte_ci_defconfig
+          else
+            echo "# CONFIG_KSU is not set" >> arch/arm64/configs/herolte_ci_defconfig
+          fi
+
+          DTB_VAR="${{ inputs.dtb_variant || 'Treble' }}"
+          if [ "$DTB_VAR" = "Treble" ]; then
+            cp -f arch/arm64/boot/exynos8890_Treble.dtsi arch/arm64/boot/dts/exynos8890.dtsi
+          else
+            cp -f arch/arm64/boot/exynos8890_Oneui.dtsi arch/arm64/boot/dts/exynos8890.dtsi
+          fi
+
+      - name: Build Kernel Image and DTB
+        env:
+          ARCH: arm64
+          SUBARCH: arm64
+          ANDROID_MAJOR_VERSION: q
+          PLATFORM_VERSION: 10
+        run: |
+          export PATH="$HOME/toolchain/proton-clang/bin:$PATH"
+          make O=out ARCH=arm64 CC=clang CLANG_TRIPLE=aarch64-linux-gnu- CROSS_COMPILE=aarch64-linux-gnu- CROSS_COMPILE_ARM32=arm-linux-gnueabi- HOSTCFLAGS="-O2 -fcommon" herolte_ci_defconfig
+          make -j$(nproc --all) O=out ARCH=arm64 CC=clang CLANG_TRIPLE=aarch64-linux-gnu- CROSS_COMPILE=aarch64-linux-gnu- CROSS_COMPILE_ARM32=arm-linux-gnueabi- HOSTCFLAGS="-O2 -fcommon" KCFLAGS="-Wno-error -Wno-unused-variable -Wno-unused-function -Wno-int-conversion -Wno-incompatible-pointer-types"
+
+      - name: Package AnyKernel3 ZIP
+        run: |
+          mkdir -p artifacts
+          cp out/arch/arm64/boot/Image artifacts/Image
+          if [ -f out/arch/arm64/boot/dtb.img ]; then
+            cp out/arch/arm64/boot/dtb.img artifacts/dtb.img
+          fi
+
+          git clone --depth=1 https://github.com/osm0sis/AnyKernel3.git AnyKernel3
+          cp artifacts/Image AnyKernel3/Image
+          if [ -f artifacts/dtb.img ]; then
+            cp artifacts/dtb.img AnyKernel3/dtb
+          fi
+
+          cat > AnyKernel3/anykernel.sh << 'EOF'
+          ### AnyKernel3 Ramdisk Mod Script
+          ## osm0sis @ xda-developers
+          properties() { '
+          kernel.string=HeroGrace-kernel for herolte
+          do.devicecheck=1
+          do.modules=0
+          do.systemless=1
+          do.cleanup=1
+          do.cleanuponabort=0
+          device.name1=herolte
+          device.name2=heroltexx
+          supported.versions=
+          '; }
+          block=/dev/block/platform/155a0000.ufs/by-name/BOOT;
+          is_slot_device=0;
+          ramdisk_compression=auto;
+          patch_vbmeta_flag=auto;
+          . tools/ak3-core.sh;
+          dump_boot;
+          write_boot;
+          EOF
+
+          cd AnyKernel3
+          zip -r9 ../artifacts/HeroGrace-herolte-AnyKernel3.zip . -x ".git*" "README.md" "*placeholder"
+
+      - name: Upload build artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: HeroGrace-herolte-${{ github.sha }}
+          path: |
+            artifacts/Image
+            artifacts/dtb.img
+            artifacts/HeroGrace-herolte-AnyKernel3.zip
+          if-no-files-found: warn
