@@ -79,15 +79,15 @@ jobs:
           ANDROID_MAJOR_VERSION: q
           PLATFORM_VERSION: 10
         run: |
-          make O=out ARCH=arm64 CROSS_COMPILE=aarch64-linux-gnu- HOSTCFLAGS="-O2 -fcommon" herolte_ci_defconfig
-          make -j$(nproc --all) O=out ARCH=arm64 CROSS_COMPILE=aarch64-linux-gnu- HOSTCFLAGS="-O2 -fcommon" KCFLAGS="-Wno-error -Wno-unused-variable -Wno-unused-function -Wno-int-conversion -Wno-incompatible-pointer-types"
+          make ARCH=arm64 CROSS_COMPILE=aarch64-linux-gnu- HOSTCFLAGS="-O2 -fcommon" herolte_ci_defconfig
+          make -j$(nproc --all) ARCH=arm64 CROSS_COMPILE=aarch64-linux-gnu- HOSTCFLAGS="-O2 -fcommon" KCFLAGS="-Wno-error -Wno-unused-variable -Wno-unused-function -Wno-int-conversion -Wno-incompatible-pointer-types"
 
       - name: Package AnyKernel3 ZIP
         run: |
           mkdir -p artifacts
-          cp out/arch/arm64/boot/Image artifacts/Image
-          if [ -f out/arch/arm64/boot/dtb.img ]; then
-            cp out/arch/arm64/boot/dtb.img artifacts/dtb.img
+          cp arch/arm64/boot/Image artifacts/Image
+          if [ -f arch/arm64/boot/dtb.img ]; then
+            cp arch/arm64/boot/dtb.img artifacts/dtb.img
           fi
 
           git clone --depth=1 https://github.com/osm0sis/AnyKernel3.git AnyKernel3
