@@ -85,8 +85,8 @@ jobs:
           PLATFORM_VERSION: 10
         run: |
           export PATH="$HOME/toolchain/proton-clang/bin:$PATH"
-          make O=out ARCH=arm64 CC=clang CLANG_TRIPLE=aarch64-linux-gnu- CROSS_COMPILE=aarch64-linux-gnu- CROSS_COMPILE_ARM32=arm-linux-gnueabi- HOSTCFLAGS="-O2 -fcommon" herolte_ci_defconfig
-          make -j$(nproc --all) O=out ARCH=arm64 CC=clang CLANG_TRIPLE=aarch64-linux-gnu- CROSS_COMPILE=aarch64-linux-gnu- CROSS_COMPILE_ARM32=arm-linux-gnueabi- HOSTCFLAGS="-O2 -fcommon" KCFLAGS="-Wno-error -Wno-unused-variable -Wno-unused-function -Wno-int-conversion -Wno-incompatible-pointer-types"
+          make O=out ARCH=arm64 CC="clang --target=aarch64-linux-gnu" CROSS_COMPILE=aarch64-linux-gnu- CROSS_COMPILE_ARM32=arm-linux-gnueabi- HOSTCFLAGS="-O2 -fcommon" herolte_ci_defconfig
+          make -j$(nproc --all) O=out ARCH=arm64 CC="clang --target=aarch64-linux-gnu" CROSS_COMPILE=aarch64-linux-gnu- CROSS_COMPILE_ARM32=arm-linux-gnueabi- HOSTCFLAGS="-O2 -fcommon" KCFLAGS="-Wno-error -Wno-unused-variable -Wno-unused-function -Wno-int-conversion -Wno-incompatible-pointer-types"
 
       - name: Package AnyKernel3 ZIP
         run: |
