@@ -93,7 +93,7 @@ jobs:
           git clone --depth=1 https://github.com/osm0sis/AnyKernel3.git AnyKernel3
           cp artifacts/Image AnyKernel3/Image
           if [ -f artifacts/dtb.img ]; then
-            cp artifacts/dtb.img AnyKernel3/dtb
+            cp artifacts/dtb.img AnyKernel3/dt
           fi
 
           cat > AnyKernel3/anykernel.sh << 'EOF'
@@ -110,10 +110,10 @@ jobs:
           device.name2=heroltexx
           supported.versions=
           '; }
-          block=/dev/block/platform/155a0000.ufs/by-name/BOOT;
-          is_slot_device=0;
-          ramdisk_compression=auto;
-          patch_vbmeta_flag=auto;
+          BLOCK=/dev/block/platform/155a0000.ufs/by-name/BOOT;
+          IS_SLOT_DEVICE=0;
+          RAMDISK_COMPRESSION=auto;
+          PATCH_VBMETA_FLAG=auto;
           . tools/ak3-core.sh;
           dump_boot;
           write_boot;
