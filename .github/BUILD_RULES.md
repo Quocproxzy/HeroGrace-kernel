@@ -25,4 +25,5 @@
   ```
 - Exynos 8890 dùng `boot.img` `HEADER_VER 0`, nên file DTB biên dịch từ `exynos8890_Treble.dtsi` bắt buộc phải đặt tên là **`dt`** (không đặt là `dtb`) ở thư mục gốc của gói zip.
 - Cấu trúc nén của `HeroGrace-herolte-AnyKernel3.zip` phải đặt `anykernel.sh`, `Image`, `dt`, `META-INF/`, `tools/` nằm trực tiếp ở cấp root của file zip (không lồng thêm thư mục cha).
+- Tách riêng 2 Artifact trên GitHub Actions: `HeroGrace-herolte-AnyKernel3-<sha>` (chứa `HeroGrace-herolte-AnyKernel3.zip`, `Image`, `dtb.img`) và `Ambatukam-Next-APK-<sha>` (chứa `Ambatukam-Next.apk`, ký bằng `.github/assets/ambatukam.jks`).
 - Phân biệt rõ: gói flash là `HeroGrace-herolte-AnyKernel3.zip` (nếu tải từ Actions Artifacts thì giải nén 1 lớp ngoài để lấy); còn `Source code (zip)` và `Source code (tar.gz)` là mã nguồn tự động của GitHub Release, không dùng để flash.

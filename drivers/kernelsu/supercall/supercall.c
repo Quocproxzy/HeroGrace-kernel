@@ -159,6 +159,14 @@ int ksu_handle_sys_reboot(int magic1, int magic2, unsigned int cmd,
 		return 0;
 	}
 
+#ifdef CONFIG_KSU_SUSFS
+	if ((unsigned int)magic2 == 0xFAFAFAFAU) {
+		extern int ksu_susfs_reboot_supercall(unsigned int cmd, void __user *arg);
+		ksu_susfs_reboot_supercall(cmd, *arg);
+		return 0;
+	}
+#endif
+
 	// extensions
 	u64 reply = (u64)*arg;
 

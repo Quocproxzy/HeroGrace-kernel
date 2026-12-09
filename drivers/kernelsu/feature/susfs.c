@@ -153,3 +153,212 @@ int ksu_susfs_prctl(int option, unsigned long cmd, unsigned long arg,
 	mutex_unlock(&susfs_control_mutex);
 	return copy_to_user((void __user *)result, &error, sizeof(error)) ? -EFAULT : 0;
 }
+
+#include <linux/slab.h>
+#include <linux/string.h>
+
+#define SUSFS_ABI_MAX_VERSION_BUFSIZE 16
+#define SUSFS_ABI_MAX_VARIANT_BUFSIZE 16
+#define SUSFS_ABI_ENABLED_FEATURES_SIZE 8192
+
+struct susfs_abi_version {
+	char susfs_version[SUSFS_ABI_MAX_VERSION_BUFSIZE];
+	int err;
+};
+
+struct susfs_abi_variant {
+	char susfs_variant[SUSFS_ABI_MAX_VARIANT_BUFSIZE];
+	int err;
+};
+
+struct susfs_abi_enabled_features {
+	char enabled_features[SUSFS_ABI_ENABLED_FEATURES_SIZE];
+	int err;
+};
+
+static size_t susfs_append_feature(char *buf, size_t pos, size_t max_len,
+				   const char *feat)
+{
+	size_t flen = strlen(feat);
+
+	if (pos + flen + 1 >= max_len)
+		return pos;
+	memcpy(buf + pos, feat, flen);
+	buf[pos + flen] = '\n';
+	return pos + flen + 1;
+}
+
+int ksu_susfs_reboot_supercall(unsigned int cmd, void __user *arg)
+{
+	int error = -EOPNOTSUPP;
+
+	if (current_uid().val != 0)
+		return -EPERM;
+
+	mutex_lock(&susfs_control_mutex);
+	switch (cmd) {
+	case CMD_SUSFS_SHOW_VERSION: {
+		struct susfs_abi_version ver;
+
+		memset(&ver, 0, sizeof(ver));
+		strlcpy(ver.susfs_version, SUSFS_VERSION, sizeof(ver.susfs_version));
+		ver.err = 0;
+		error = copy_to_user(arg, &ver, sizeof(ver)) ? -EFAULT : 0;
+		break;
+	}
+	case CMD_SUSFS_SHOW_VARIANT: {
+		struct susfs_abi_variant var;
+
+		memset(&var, 0, sizeof(var));
+		strlcpy(var.susfs_variant, SUSFS_VARIANT, sizeof(var.susfs_variant));
+		var.err = 0;
+		error = copy_to_user(arg, &var, sizeof(var)) ? -EFAULT : 0;
+		break;
+	}
+	case CMD_SUSFS_SHOW_ENABLED_FEATURES: {
+		struct susfs_abi_enabled_features *feat;
+		size_t pos = 0;
+
+		feat = kzalloc(sizeof(*feat), GFP_KERNEL);
+		if (!feat) {
+			error = -ENOMEM;
+			break;
+		}
+#ifdef CONFIG_KSU_SUSFS_SUS_PATH
+		pos = susfs_append_feature(feat->enabled_features, pos,
+					   SUSFS_ABI_ENABLED_FEATURES_SIZE,
+					   "CONFIG_KSU_SUSFS_SUS_PATH");
+#endif
+#ifdef CONFIG_KSU_SUSFS_SUS_MOUNT
+		pos = susfs_append_feature(feat->enabled_features, pos,
+					   SUSFS_ABI_ENABLED_FEATURES_SIZE,
+					   "CONFIG_KSU_SUSFS_SUS_MOUNT");
+#endif
+#ifdef CONFIG_KSU_SUSFS_AUTO_ADD_SUS_KSU_DEFAULT_MOUNT
+		pos = susfs_append_feature(feat->enabled_features, pos,
+					   SUSFS_ABI_ENABLED_FEATURES_SIZE,
+					   "CONFIG_KSU_SUSFS_AUTO_ADD_SUS_KSU_DEFAULT_MOUNT");
+#endif
+#ifdef CONFIG_KSU_SUSFS_AUTO_ADD_SUS_BIND_MOUNT
+		pos = susfs_append_feature(feat->enabled_features, pos,
+					   SUSFS_ABI_ENABLED_FEATURES_SIZE,
+					   "CONFIG_KSU_SUSFS_AUTO_ADD_SUS_BIND_MOUNT");
+#endif
+#ifdef CONFIG_KSU_SUSFS_SUS_KSTAT
+		pos = susfs_append_feature(feat->enabled_features, pos,
+					   SUSFS_ABI_ENABLED_FEATURES_SIZE,
+					   "CONFIG_KSU_SUSFS_SUS_KSTAT");
+#endif
+#ifdef CONFIG_KSU_SUSFS_TRY_UMOUNT
+		pos = susfs_append_feature(feat->enabled_features, pos,
+					   SUSFS_ABI_ENABLED_FEATURES_SIZE,
+					   "CONFIG_KSU_SUSFS_TRY_UMOUNT");
+#endif
+#ifdef CONFIG_KSU_SUSFS_AUTO_ADD_TRY_UMOUNT_FOR_BIND_MOUNT
+		pos = susfs_append_feature(feat->enabled_features, pos,
+					   SUSFS_ABI_ENABLED_FEATURES_SIZE,
+					   "CONFIG_KSU_SUSFS_AUTO_ADD_TRY_UMOUNT_FOR_BIND_MOUNT");
+#endif
+#ifdef CONFIG_KSU_SUSFS_SPOOF_UNAME
+		pos = susfs_append_feature(feat->enabled_features, pos,
+					   SUSFS_ABI_ENABLED_FEATURES_SIZE,
+					   "CONFIG_KSU_SUSFS_SPOOF_UNAME");
+#endif
+#ifdef CONFIG_KSU_SUSFS_ENABLE_LOG
+		pos = susfs_append_feature(feat->enabled_features, pos,
+					   SUSFS_ABI_ENABLED_FEATURES_SIZE,
+					   "CONFIG_KSU_SUSFS_ENABLE_LOG");
+#endif
+#ifdef CONFIG_KSU_SUSFS_HIDE_KSU_SUSFS_SYMBOLS
+		pos = susfs_append_feature(feat->enabled_features, pos,
+					   SUSFS_ABI_ENABLED_FEATURES_SIZE,
+					   "CONFIG_KSU_SUSFS_HIDE_KSU_SUSFS_SYMBOLS");
+#endif
+#ifdef CONFIG_KSU_SUSFS_SPOOF_CMDLINE_OR_BOOTCONFIG
+		pos = susfs_append_feature(feat->enabled_features, pos,
+					   SUSFS_ABI_ENABLED_FEATURES_SIZE,
+					   "CONFIG_KSU_SUSFS_SPOOF_CMDLINE_OR_BOOTCONFIG");
+#endif
+#ifdef CONFIG_KSU_SUSFS_OPEN_REDIRECT
+		pos = susfs_append_feature(feat->enabled_features, pos,
+					   SUSFS_ABI_ENABLED_FEATURES_SIZE,
+					   "CONFIG_KSU_SUSFS_OPEN_REDIRECT");
+#endif
+#ifdef CONFIG_KSU_SUSFS_HAS_MAGIC_MOUNT
+		pos = susfs_append_feature(feat->enabled_features, pos,
+					   SUSFS_ABI_ENABLED_FEATURES_SIZE,
+					   "CONFIG_KSU_SUSFS_HAS_MAGIC_MOUNT");
+#endif
+		feat->err = 0;
+		error = copy_to_user(arg, feat, sizeof(*feat)) ? -EFAULT : 0;
+		kfree(feat);
+		break;
+	}
+#ifdef CONFIG_KSU_SUSFS_SUS_PATH
+	case CMD_SUSFS_ADD_SUS_PATH:
+		error = susfs_add_sus_path(arg);
+		break;
+#endif
+#ifdef CONFIG_KSU_SUSFS_SUS_MOUNT
+	case CMD_SUSFS_ADD_SUS_MOUNT:
+		error = susfs_add_sus_mount(arg);
+		break;
+#endif
+#ifdef CONFIG_KSU_SUSFS_SUS_KSTAT
+	case CMD_SUSFS_ADD_SUS_KSTAT:
+	case CMD_SUSFS_ADD_SUS_KSTAT_STATICALLY:
+		error = susfs_add_sus_kstat(arg);
+		break;
+	case CMD_SUSFS_UPDATE_SUS_KSTAT:
+		error = susfs_update_sus_kstat(arg);
+		break;
+#endif
+#ifdef CONFIG_KSU_SUSFS_TRY_UMOUNT
+	case CMD_SUSFS_ADD_TRY_UMOUNT:
+		error = susfs_add_try_umount(arg);
+		break;
+	case CMD_SUSFS_RUN_UMOUNT_FOR_CURRENT_MNT_NS:
+		susfs_run_try_umount_for_current_mnt_ns();
+		error = 0;
+		break;
+#endif
+#ifdef CONFIG_KSU_SUSFS_SPOOF_UNAME
+	case CMD_SUSFS_SET_UNAME:
+		error = susfs_set_uname(arg);
+		if (copy_to_user((char __user *)arg + sizeof(struct st_susfs_uname),
+				 &error, sizeof(error)))
+			error = -EFAULT;
+		break;
+#endif
+#ifdef CONFIG_KSU_SUSFS_SPOOF_CMDLINE_OR_BOOTCONFIG
+	case CMD_SUSFS_SET_CMDLINE_OR_BOOTCONFIG:
+		error = susfs_set_cmdline_or_bootconfig(arg);
+		break;
+#endif
+#ifdef CONFIG_KSU_SUSFS_OPEN_REDIRECT
+	case CMD_SUSFS_ADD_OPEN_REDIRECT:
+		error = susfs_add_open_redirect(arg);
+		break;
+#endif
+#ifdef CONFIG_KSU_SUSFS_ENABLE_LOG
+	case CMD_SUSFS_ENABLE_LOG: {
+		struct {
+			bool enabled;
+			int err;
+		} log_cmd;
+		if (copy_from_user(&log_cmd, arg, sizeof(log_cmd))) {
+			error = -EFAULT;
+			break;
+		}
+		susfs_set_log(log_cmd.enabled);
+		log_cmd.err = 0;
+		error = copy_to_user(arg, &log_cmd, sizeof(log_cmd)) ? -EFAULT : 0;
+		break;
+	}
+#endif
+	default:
+		break;
+	}
+	mutex_unlock(&susfs_control_mutex);
+	return error;
+}

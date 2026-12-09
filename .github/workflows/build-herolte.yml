@@ -209,13 +209,19 @@ jobs:
             "$APKSIGNER" verify --print-certs "$GITHUB_WORKSPACE/artifacts/Ambatukam-Next.apk"
           fi
 
-      - name: Upload build artifacts
+      - name: Upload Kernel AnyKernel3 Artifact
         uses: actions/upload-artifact@v7
         with:
-          name: HeroGrace-herolte-${{ github.sha }}
+          name: HeroGrace-herolte-AnyKernel3-${{ github.sha }}
           path: |
+            artifacts/HeroGrace-herolte-AnyKernel3.zip
             artifacts/Image
             artifacts/dtb.img
-            artifacts/HeroGrace-herolte-AnyKernel3.zip
-            artifacts/Ambatukam-Next.apk
+          if-no-files-found: warn
+
+      - name: Upload Manager APK Artifact
+        uses: actions/upload-artifact@v7
+        with:
+          name: Ambatukam-Next-APK-${{ github.sha }}
+          path: artifacts/Ambatukam-Next.apk
           if-no-files-found: warn
