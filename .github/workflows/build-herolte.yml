@@ -174,7 +174,7 @@ jobs:
 
           find . -depth -type d -name 'rifsxd' -execdir mv {} "ambatukam" \;
           find . -depth -type d -name 'ksunext' -execdir mv {} "manager" \;
-          find . -type f \( -name "*.kt" -o -name "*.java" -o -name "*.xml" -o -name "*.kts" -o -name "*.pro" -o -name "*.cpp" -o -name "*.h" -o -name "*.c" -o -name "*.txt" -o -name "*.properties" -o -name "*.json" -o -name "*.sh" -o -name "*.aidl" \) -exec sed -i \
+          find . -type f \( -name "*.kt" -o -name "*.java" -o -name "*.xml" -o -name "*.kts" -o -name "*.pro" -o -name "*.cc" -o -name "*.cpp" -o -name "*.h" -o -name "*.hpp" -o -name "*.c" -o -name "*.txt" -o -name "*.properties" -o -name "*.json" -o -name "*.sh" -o -name "*.aidl" \) -exec sed -i \
             -e "s/com\.rifsxd\.ksunext/com.ambatukam.manager/g" \
             -e "s/com\/rifsxd\/ksunext/com\/ambatukam\/manager/g" \
             -e "s/com_rifsxd_ksunext/com_ambatukam_manager/g" {} +
@@ -370,6 +370,10 @@ jobs:
           if [ -n "$APKSIGNER" ]; then
             "$APKSIGNER" verify --print-certs "$GITHUB_WORKSPACE/artifacts/Ambatukam-Next.apk"
           fi
+
+          unzip -p "$GITHUB_WORKSPACE/artifacts/Ambatukam-Next.apk" lib/arm64-v8a/libkernelsu.so > /tmp/check_kernelsu.so
+          nm -D /tmp/check_kernelsu.so | grep "Java_com_ambatukam_manager_Natives_isManager"
+          nm -D /tmp/check_kernelsu.so | grep -q "Java_com_ambatukam_manager_Natives_isManager"
 
           unzip -p "$GITHUB_WORKSPACE/artifacts/Ambatukam-Next.apk" lib/arm64-v8a/libksud.so > /tmp/check_ksud.so
           readelf -d /tmp/check_ksud.so | grep -E "HASH|GNU_HASH"
