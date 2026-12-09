@@ -128,6 +128,87 @@ jobs:
           cd AnyKernel3
           zip -r9 ../artifacts/HeroGrace-herolte-AnyKernel3.zip . -x ".git*" "README.md" "*placeholder"
 
+      - name: Setup Java 21 for Manager APK
+        uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: 21
+
+      - name: Setup Gradle
+        uses: gradle/actions/setup-gradle@v5
+
+      - name: Build Ambatukam-Next.apk (KernelSU-Next v3.4.2)
+        run: |
+          python3 -m pip install --quiet pillow
+          git clone --filter=blob:none --branch v3.4.2 https://github.com/KernelSU-Next/KernelSU-Next.git ksun_src
+
+          curl -sSL -o /tmp/ksun-official.apk \
+            "https://github.com/KernelSU-Next/KernelSU-Next/releases/download/v3.4.2/KernelSU_Next_v3.4.2_33355-release.apk"
+          mkdir -p /tmp/ksun_apk
+          unzip -q -o /tmp/ksun-official.apk "lib/*" -d /tmp/ksun_apk
+          for abi in arm64-v8a x86_64 riscv64; do
+            if [ -f "/tmp/ksun_apk/lib/$abi/libksud.so" ]; then
+              mkdir -p "ksun_src/manager/app/src/main/jniLibs/$abi"
+              cp -f "/tmp/ksun_apk/lib/$abi/libksud.so" "ksun_src/manager/app/src/main/jniLibs/$abi/libksud.so"
+            fi
+          done
+
+          cd ksun_src/manager
+          find . -depth -type d -name 'rifsxd' -execdir mv {} "ambatukam" \;
+          find . -depth -type d -name 'ksunext' -execdir mv {} "manager" \;
+          find . -type f -exec sed -i \
+            -e "s/com\.rifsxd\.ksunext/com.ambatukam.manager/g" \
+            -e "s/com\/rifsxd\/ksunext/com\/ambatukam\/manager/g" \
+            -e "s/com_rifsxd_ksunext/com_ambatukam_manager/g" {} +
+
+          sed -i 's/>KernelSU-Next</>Ambatukam-Next</g' app/src/main/res/values*/strings.xml
+          rm -f app/src/main/res/mipmap-anydpi/ic_launcher.xml
+
+          python3 - << 'PYEOF'
+          import os
+          from PIL import Image, ImageDraw
+
+          src = os.path.join(os.environ["GITHUB_WORKSPACE"], ".github/assets/ambatukam_icon.jpg")
+          img = Image.open(src).convert("RGBA")
+          sizes = {
+              "mipmap-mdpi": 48,
+              "mipmap-hdpi": 72,
+              "mipmap-xhdpi": 96,
+              "mipmap-xxhdpi": 144,
+              "mipmap-xxxhdpi": 192,
+          }
+          for folder, sz in sizes.items():
+              out_dir = os.path.join("app/src/main/res", folder)
+              os.makedirs(out_dir, exist_ok=True)
+              resized = img.resize((sz, sz), Image.Resampling.LANCZOS)
+              resized.save(os.path.join(out_dir, "ic_launcher.png"), "PNG")
+
+              mask = Image.new("L", (sz, sz), 0)
+              draw = ImageDraw.Draw(mask)
+              draw.ellipse((0, 0, sz - 1, sz - 1), fill=255)
+              round_img = Image.new("RGBA", (sz, sz), (0, 0, 0, 0))
+              round_img.paste(resized, (0, 0), mask)
+              round_img.save(os.path.join(out_dir, "ic_launcher_round.png"), "PNG")
+          PYEOF
+
+          {
+            echo "KEYSTORE_FILE=$GITHUB_WORKSPACE/.github/assets/ambatukam.jks"
+            echo "KEYSTORE_PASSWORD=ambatukam123"
+            echo "KEY_ALIAS=ambatukam"
+            echo "KEY_PASSWORD=ambatukam123"
+          } >> gradle.properties
+
+          chmod +x gradlew
+          ./gradlew assembleRelease --no-daemon
+
+          APK_OUT=$(find app/build/outputs/apk/release -maxdepth 1 -name "*.apk" | head -n 1)
+          cp -f "$APK_OUT" "$GITHUB_WORKSPACE/artifacts/Ambatukam-Next.apk"
+
+          APKSIGNER=$(find "$ANDROID_HOME/build-tools" -name "apksigner" | sort -V | tail -n 1)
+          if [ -n "$APKSIGNER" ]; then
+            "$APKSIGNER" verify --print-certs "$GITHUB_WORKSPACE/artifacts/Ambatukam-Next.apk"
+          fi
+
       - name: Upload build artifacts
         uses: actions/upload-artifact@v7
         with:
@@ -136,4 +217,5 @@ jobs:
             artifacts/Image
             artifacts/dtb.img
             artifacts/HeroGrace-herolte-AnyKernel3.zip
+            artifacts/Ambatukam-Next.apk
           if-no-files-found: warn
