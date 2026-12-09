@@ -1,3 +1,9 @@
+# Build rules: see .github/BUILD_RULES.md
+# - CI-only (never build locally), target branch: OneUI-8-exp
+# - gcc-aarch64-linux-gnu, in-tree (no O=out), KCFLAGS includes -mstrict-align
+# - Node 24 actions (@v5+ / @v7), DTB=exynos8890_Treble.dtsi -> AnyKernel3/dt
+# - anykernel.sh uses uppercase BLOCK, IS_SLOT_DEVICE, RAMDISK_COMPRESSION, PATCH_VBMETA_FLAG (LF)
+
 name: Build HeroGrace Kernel (herolte)
 
 on:
