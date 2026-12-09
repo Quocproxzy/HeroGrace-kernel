@@ -10,8 +10,8 @@
   - `EROFS` (`fs/erofs/`, `CONFIG_EROFS_FS=y`, `CONFIG_EROFS_FS_ZIP=y`)
   - `PSI` (`kernel/sched/psi.c`, `CONFIG_PSI=y`)
   - `FAKE_UNAME_5_4` (`init/Kconfig`, `kernel/sys.c`, `CONFIG_FAKE_UNAME_5_4=y`)
-  - `KernelSU-Next` (`drivers/kernelsu/`, `KSU_VERSION=33355`, `UAPI=5`, Manual Hook `CONFIG_KSU_MANUAL_HOOK=y`, tắt `CONFIG_KSU_DEBUG`, tắt `CONFIG_NOMOUNT`)
-  - `SUSFS v1.5.5` (`fs/susfs.c`, `CONFIG_KSU_SUSFS=y`, tắt `CONFIG_KSU_SUSFS_ENABLE_LOG`)
+  - `KernelSU-Next` (`drivers/kernelsu/`, `KSU_VERSION=33355`, `UAPI=6`, Manual Hook `CONFIG_KSU_MANUAL_HOOK=y`, tắt `CONFIG_KSU_DEBUG`, bật `CONFIG_NOMOUNT=y` qua `fs/nomount/`)
+  - `SUSFS v1.5.5` (`fs/susfs.c`, `CONFIG_KSU_SUSFS=y`, đấu nối `SUSFS_MAGIC=0xFAFAFAFA` qua `SYS_reboot`, tắt `CONFIG_KSU_SUSFS_ENABLE_LOG`)
   - Bản vá `decon_wait_for_vsync` (`drivers/video/fbdev/exynos/decon_8890/decon_core.c`) cho máy S7 tháo màn hình (headless)
   - Bản vá `put_unaligned_le32` / `get_unaligned_le32` (`drivers/dma/pl330.c`) chống Alignment Fault trên DMA uncached
 
