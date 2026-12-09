@@ -185,6 +185,146 @@ jobs:
           rm -f app/src/main/res/mipmap-anydpi/ic_launcher.xml
 
           python3 - << 'PYEOF'
+          from pathlib import Path
+
+          home_p = Path("app/src/main/java/com/ambatukam/manager/ui/screen/Home.kt")
+          home = home_p.read_text()
+
+          old_home_1 = (
+              "    val suSFS = if (ksuVersion == null) null else getSuSFS()\n"
+              "    val suSFSVersion = if (suSFS == \"Supported\" && ksuVersion != null) getSuSFSVersion() else null\n"
+              "    val suSFSVariant = if (suSFS == \"Supported\" && ksuVersion != null) getSuSFSVariant() else null"
+          )
+          new_home_1 = (
+              "    val suSFS = runCatching { getSuSFS().trim() }.getOrNull()\n"
+              "    val suSFSVersion = if (suSFS == \"Supported\") runCatching { getSuSFSVersion().trim() }.getOrNull() else null\n"
+              "    val suSFSVariant = if (suSFS == \"Supported\") runCatching { getSuSFSVariant().trim() }.getOrNull() else null"
+          )
+          assert old_home_1 in home, "Home.kt SUSFS snapshot block not found"
+          home = home.replace(old_home_1, new_home_1, 1)
+
+          old_home_2 = '                    if (homeInfo.suSFS == "Supported") {'
+          new_home_2 = '                    if (homeInfo.suSFS?.trim() == "Supported") {'
+          assert old_home_2 in home, "Home.kt SUSFS render condition not found"
+          home = home.replace(old_home_2, new_home_2, 1)
+          home_p.write_text(home)
+
+          settings_p = Path("app/src/main/java/com/ambatukam/manager/ui/screen/Settings.kt")
+          settings = settings_p.read_text()
+
+          old_set_1 = (
+              "    var susfsAlreadySupported by remember { mutableStateOf(false) }\n"
+              "    var susfsGuardLkmLoaded by remember { mutableStateOf(false) }"
+          )
+          new_set_1 = (
+              "    var susfsAlreadySupported by remember { mutableStateOf(false) }\n"
+              "    var susfsGuardLkmLoaded by remember { mutableStateOf(false) }\n"
+              "    var susfsVariant by remember { mutableStateOf(\"\") }"
+          )
+          assert old_set_1 in settings, "Settings.kt state vars not found"
+          settings = settings.replace(old_set_1, new_set_1, 1)
+
+          old_set_2 = (
+              "    LaunchedEffect(isGkiKernel) {\n"
+              "        if (isGkiKernel) {\n"
+              "            val state = withContext(Dispatchers.IO) {\n"
+              "                val supported = runCatching { getSuSFS().trim() == \"Supported\" }.getOrDefault(false)\n"
+              "                val lkmLoaded = runCatching { isSusfsGuardLkmLoaded() }.getOrDefault(false)\n"
+              "                supported to lkmLoaded\n"
+              "            }\n"
+              "            susfsAlreadySupported = state.first\n"
+              "            susfsGuardLkmLoaded = state.second\n"
+              "        }\n"
+              "    }"
+          )
+          new_set_2 = (
+              "    LaunchedEffect(isGkiKernel) {\n"
+              "        val state = withContext(Dispatchers.IO) {\n"
+              "            val supported = runCatching { getSuSFS().trim() == \"Supported\" }.getOrDefault(false)\n"
+              "            val lkmLoaded = runCatching { isSusfsGuardLkmLoaded() }.getOrDefault(false)\n"
+              "            val variant = if (supported) runCatching { getSuSFSVariant().trim() }.getOrDefault(\"\") else \"\"\n"
+              "            Triple(supported, lkmLoaded, variant)\n"
+              "        }\n"
+              "        susfsAlreadySupported = state.first\n"
+              "        susfsGuardLkmLoaded = state.second\n"
+              "        susfsVariant = state.third\n"
+              "    }"
+          )
+          assert old_set_2 in settings, "Settings.kt LaunchedEffect not found"
+          settings = settings.replace(old_set_2, new_set_2, 1)
+
+          old_set_3 = (
+              "            if (isGkiKernel) {\n"
+              "                ListItem(\n"
+              "                    modifier = Modifier\n"
+              "                        .fillMaxWidth()\n"
+              "                        .clip(RoundedCornerShape(8.dp))\n"
+              "                        .clickable(enabled = !susfsLoadInProgress) { showSusfsLoadSheet = true },\n"
+              "                    colors = ListItemDefaults.colors(containerColor = Color.Transparent),\n"
+              "                    leadingContent = { Icon(Icons.Filled.Memory, null) },\n"
+              "                    headlineContent = {\n"
+              "                        Text(\n"
+              "                            text = stringResource(R.string.susfs_load_action),\n"
+              "                            style = MaterialTheme.typography.titleMedium,\n"
+              "                            fontWeight = FontWeight.SemiBold\n"
+              "                        )\n"
+              "                    },\n"
+              "                    supportingContent = {\n"
+              "                        Text(stringResource(R.string.susfs_load_summary))\n"
+              "                    }\n"
+              "                )\n"
+              "            }"
+          )
+          new_set_3 = (
+              "            if (isGkiKernel || susfsAlreadySupported || susfsVariant == \"NON-GKI\") {\n"
+              "                val isBuiltinSusfs = susfsAlreadySupported && (susfsVariant == \"NON-GKI\" || !susfsGuardLkmLoaded)\n"
+              "                ListItem(\n"
+              "                    modifier = Modifier\n"
+              "                        .fillMaxWidth()\n"
+              "                        .clip(RoundedCornerShape(8.dp))\n"
+              "                        .clickable(enabled = !susfsLoadInProgress) { showSusfsLoadSheet = true },\n"
+              "                    colors = ListItemDefaults.colors(containerColor = Color.Transparent),\n"
+              "                    leadingContent = { Icon(Icons.Filled.Memory, null) },\n"
+              "                    headlineContent = {\n"
+              "                        Text(\n"
+              "                            text = if (isBuiltinSusfs) stringResource(R.string.susfs_builtin_loaded) else stringResource(R.string.susfs_load_action),\n"
+              "                            style = MaterialTheme.typography.titleMedium,\n"
+              "                            fontWeight = FontWeight.SemiBold\n"
+              "                        )\n"
+              "                    },\n"
+              "                    supportingContent = {\n"
+              "                        Text(if (isBuiltinSusfs) (susfsVariant.ifEmpty { \"NON-GKI\" } + \" Built-in\") else stringResource(R.string.susfs_load_summary))\n"
+              "                    }\n"
+              "                )\n"
+              "            }"
+          )
+          assert old_set_3 in settings, "Settings.kt ListItem not found"
+          settings = settings.replace(old_set_3, new_set_3, 1)
+
+          old_set_4 = (
+              "            Button(\n"
+              "                modifier = Modifier\n"
+              "                    .fillMaxWidth()\n"
+              "                    .alpha(if (susfsAlreadySupported && !susfsGuardLkmLoaded) 0.55f else 1f),\n"
+              "                enabled = !loading && (susfsGuardLkmLoaded || !susfsAlreadySupported),\n"
+              "                onClick = if (susfsGuardLkmLoaded) onUnload else onLoad\n"
+              "            )"
+          )
+          new_set_4 = (
+              "            Button(\n"
+              "                modifier = Modifier\n"
+              "                    .fillMaxWidth(),\n"
+              "                enabled = !loading && (susfsGuardLkmLoaded || !susfsAlreadySupported),\n"
+              "                onClick = if (susfsGuardLkmLoaded) onUnload else onLoad\n"
+              "            )"
+          )
+          assert old_set_4 in settings, "Settings.kt Button not found"
+          settings = settings.replace(old_set_4, new_set_4, 1)
+          settings_p.write_text(settings)
+          print("Patched Home.kt and Settings.kt successfully")
+          PYEOF
+
+          python3 - << 'PYEOF'
           import os
           from PIL import Image, ImageDraw
 
