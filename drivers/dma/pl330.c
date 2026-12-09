@@ -544,15 +544,19 @@ struct _xfer_spec {
 
 static inline void put_unaligned_le32(u32 val, u8 *p)
 {
-	*p++ = val;
-	*p++ = val >> 8;
-	*p++ = val >> 16;
-	*p++ = val >> 24;
+	volatile u8 *vp = p;
+
+	vp[0] = val;
+	vp[1] = val >> 8;
+	vp[2] = val >> 16;
+	vp[3] = val >> 24;
 }
 
 static inline u32 get_unaligned_le32(u8 *p)
 {
-	return p[0] | p[1] << 8 | p[2] << 16 | p[3] << 24;
+	volatile u8 *vp = p;
+
+	return vp[0] | vp[1] << 8 | vp[2] << 16 | vp[3] << 24;
 }
 
 static inline bool _queue_empty(struct pl330_thread *thrd)
