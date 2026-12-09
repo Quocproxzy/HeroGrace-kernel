@@ -51,7 +51,7 @@ jobs:
           sudo apt-get install -y \
             bc bison build-essential ccache cpio flex \
             gcc-aarch64-linux-gnu binutils-aarch64-linux-gnu \
-            libelf-dev libssl-dev python3 python-is-python3 \
+            libelf-dev libssl-dev libclang-dev python3 python-is-python3 \
             unzip zip xz-utils curl git
 
       - name: Prepare defconfig for herolte
@@ -131,6 +131,12 @@ jobs:
           cd AnyKernel3
           zip -r9 ../artifacts/HeroGrace-herolte-AnyKernel3.zip . -x ".git*" "README.md" "*placeholder"
 
+      - name: Setup NDK r29 for ksud
+        id: setup-ndk
+        uses: nttld/setup-ndk@v1
+        with:
+          ndk-version: r29
+
       - name: Setup Java 21 for Manager APK
         uses: actions/setup-java@v5
         with:
@@ -140,23 +146,34 @@ jobs:
       - name: Setup Gradle
         uses: gradle/actions/setup-gradle@v5
 
-      - name: Build Ambatukam-Next.apk (KernelSU-Next v3.4.2)
+      - name: Build Ambatukam-Next.apk (KernelSU-Next dev UAPI 6)
+        env:
+          ANDROID_NDK_ROOT: ${{ steps.setup-ndk.outputs.ndk-path }}
         run: |
           python3 -m pip install --quiet pillow
-          git clone --filter=blob:none --branch v3.4.2 https://github.com/KernelSU-Next/KernelSU-Next.git ksun_src
+          git clone --filter=blob:none --branch dev https://github.com/KernelSU-Next/KernelSU-Next.git ksun_src
 
-          curl -sSL -o /tmp/ksun-official.apk \
-            "https://github.com/KernelSU-Next/KernelSU-Next/releases/download/v3.4.2/KernelSU_Next_v3.4.2_33355-release.apk"
-          mkdir -p /tmp/ksun_apk
-          unzip -q -o /tmp/ksun-official.apk "lib/*" -d /tmp/ksun_apk
-          for abi in arm64-v8a x86_64 riscv64; do
-            if [ -f "/tmp/ksun_apk/lib/$abi/libksud.so" ]; then
-              mkdir -p "ksun_src/manager/app/src/main/jniLibs/$abi"
-              cp -f "/tmp/ksun_apk/lib/$abi/libksud.so" "ksun_src/manager/app/src/main/jniLibs/$abi/libksud.so"
-            fi
-          done
+          sed -i 's/let version_code = 30000 + version_code;/let version_code = 33355;/' ksun_src/userspace/ksud/build.rs
+
+          rustup target add aarch64-linux-android
+          NDK_BIN="$ANDROID_NDK_ROOT/toolchains/llvm/prebuilt/linux-x86_64/bin"
+          NDK_SYSROOT="$ANDROID_NDK_ROOT/toolchains/llvm/prebuilt/linux-x86_64/sysroot"
+          export CARGO_TARGET_AARCH64_LINUX_ANDROID_LINKER="$NDK_BIN/aarch64-linux-android26-clang"
+          export CC_aarch64_linux_android="$NDK_BIN/aarch64-linux-android26-clang"
+          export CXX_aarch64_linux_android="$NDK_BIN/aarch64-linux-android26-clang++"
+          export AR_aarch64_linux_android="$NDK_BIN/llvm-ar"
+          export BINDGEN_EXTRA_CLANG_ARGS_aarch64_linux_android="--sysroot=$NDK_SYSROOT -I$NDK_SYSROOT/usr/include/aarch64-linux-android -I$NDK_SYSROOT/usr/include"
+
+          cargo build --target aarch64-linux-android --release --manifest-path ksun_src/userspace/ksud/Cargo.toml
+          mkdir -p ksun_src/manager/app/src/main/jniLibs/arm64-v8a
+          cp -f ksun_src/userspace/ksud/target/aarch64-linux-android/release/ksud \
+            ksun_src/manager/app/src/main/jniLibs/arm64-v8a/libksud.so
 
           cd ksun_src/manager
+          sed -i 's/val managerVersionCode by extra(getVersionCode())/val managerVersionCode by extra(33355)/' build.gradle.kts
+          sed -i 's/abiFilters("arm64-v8a", "x86_64", "riscv64")/abiFilters("arm64-v8a")/g' build.gradle.kts
+          sed -i 's/abiFilters += listOf("arm64-v8a", "x86_64", "riscv64")/abiFilters += listOf("arm64-v8a")/g' build.gradle.kts
+
           find . -depth -type d -name 'rifsxd' -execdir mv {} "ambatukam" \;
           find . -depth -type d -name 'ksunext' -execdir mv {} "manager" \;
           find . -type f -exec sed -i \
@@ -211,6 +228,10 @@ jobs:
           if [ -n "$APKSIGNER" ]; then
             "$APKSIGNER" verify --print-certs "$GITHUB_WORKSPACE/artifacts/Ambatukam-Next.apk"
           fi
+
+          unzip -p "$GITHUB_WORKSPACE/artifacts/Ambatukam-Next.apk" lib/arm64-v8a/libksud.so > /tmp/check_ksud.so
+          strings /tmp/check_ksud.so | grep "uapi:"
+          strings /tmp/check_ksud.so | grep -q "uapi: 6"
 
       - name: Upload Kernel AnyKernel3 Artifact
         uses: actions/upload-artifact@v7
