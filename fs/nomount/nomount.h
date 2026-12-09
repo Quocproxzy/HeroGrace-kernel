@@ -207,6 +207,10 @@ static void nm_clear_state(int clear_flags);
  * 32-bit layout: [ 16-bit 'nm' ][ 16-bit ID ]
  */
 #define NM_SIG_16 0x6E6DULL /* "nm" in hex */
+#if defined(CONFIG_COMPAT) && LINUX_VERSION_CODE < KERNEL_VERSION(4, 6, 0)
+#include <linux/compat.h>
+#define in_compat_syscall() is_compat_task()
+#endif
 static inline bool nm_is_virtual_pos(loff_t pos) {
 #ifdef CONFIG_COMPAT
     if (in_compat_syscall()) return (pos & 0xFFFF0000ULL) == (NM_SIG_16 << 16);
@@ -430,17 +434,23 @@ static inline void nm_sync_inode_times(struct inode *v_inode, struct inode *r_in
 
 static inline int nm_call_iterate(struct file *file, struct dir_context *ctx, const struct file_operations *fop)
 {
+#if LINUX_VERSION_CODE >= KERNEL_VERSION(4, 7, 0)
     if (fop->iterate_shared)
         return fop->iterate_shared(file, ctx);
+#endif
 #if LINUX_VERSION_CODE < KERNEL_VERSION(6, 6, 0)
-    else if (fop->iterate)
+    if (fop->iterate)
         return fop->iterate(file, ctx);
 #endif
     return -ENOTDIR;
 }
 
 static inline struct dentry *nm_hash_and_lookup(struct dentry *dir, struct qstr *n) {
+#if LINUX_VERSION_CODE >= KERNEL_VERSION(4, 8, 0)
     n->hash = full_name_hash(dir, n->name, n->len);
+#else
+    n->hash = full_name_hash(n->name, n->len);
+#endif
     return (unlikely(dir->d_flags & DCACHE_OP_HASH) && dir->d_op->d_hash(dir, n) < 0) ? NULL : d_lookup(dir, n);
 }
 
@@ -452,8 +462,10 @@ static inline struct nm_dir_ops *nm_get_nm_iop(const struct inode_operations *io
 
 static inline struct nm_dir_ops *nm_get_nm_fop(const struct file_operations *fop) {
     if (unlikely(!fop)) return NULL;
+#if LINUX_VERSION_CODE >= KERNEL_VERSION(4, 7, 0)
     if (fop->iterate_shared == nm_hijacked_iterate_dir)
         return container_of(fop, struct nm_dir_ops, fake_fop);
+#endif
 #if LINUX_VERSION_CODE < KERNEL_VERSION(6, 6, 0)
     if (fop->iterate == nm_hijacked_iterate_dir)
         return container_of(fop, struct nm_dir_ops, fake_fop);

@@ -88,7 +88,11 @@ static struct nm_rule *nm_select_rule(struct nm_leaf *leaf, unsigned int uid)
 
 static inline u32 nm_name_hash(const char *name, size_t len)
 {
+#if LINUX_VERSION_CODE >= KERNEL_VERSION(4, 8, 0)
     return full_name_hash((const void *)(unsigned long)NM_MAGIC_SIG, name, len);
+#else
+    return full_name_hash(name, len);
+#endif
 }
 
 static struct nm_leaf *nm_find_leaf_in_dir(struct nm_dir_node *dir_node, const char *name, size_t len)
