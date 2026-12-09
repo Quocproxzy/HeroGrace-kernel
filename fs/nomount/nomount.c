@@ -5,7 +5,17 @@
 #include <linux/cred.h>
 #include <linux/xattr.h>
 #include <linux/module.h>
+#include <linux/aio.h>
 #include "nomount.h"
+
+#if LINUX_VERSION_CODE < KERNEL_VERSION(4, 5, 0)
+extern spinlock_t inode_sb_list_lock;
+#define nm_sb_inode_lock(sb)   spin_lock(&inode_sb_list_lock)
+#define nm_sb_inode_unlock(sb) spin_unlock(&inode_sb_list_lock)
+#else
+#define nm_sb_inode_lock(sb)   spin_lock(&(sb)->s_inode_list_lock)
+#define nm_sb_inode_unlock(sb) spin_unlock(&(sb)->s_inode_list_lock)
+#endif
 
 /*** Helpers ***/
 
@@ -734,7 +744,11 @@ static ssize_t nm_read_iter(struct kiocb *iocb, struct iov_iter *to)
     struct file *real_file = file->private_data;
     ssize_t ret;
     if (!real_file || !real_file->f_op->read_iter) return -EINVAL;
+#ifdef IOCB_DIRECT
     if (unlikely(!is_sync_kiocb(iocb) && (iocb->ki_flags & IOCB_DIRECT))) return -EOPNOTSUPP;
+#else
+    if (unlikely(!is_sync_kiocb(iocb) && (file->f_flags & O_DIRECT))) return -EOPNOTSUPP;
+#endif
 
     iocb->ki_filp = real_file;
     ret = real_file->f_op->read_iter(iocb, to);
@@ -749,7 +763,11 @@ static ssize_t nm_write_iter(struct kiocb *iocb, struct iov_iter *from)
     struct file *real_file = file->private_data;
     ssize_t ret;
     if (!real_file || !real_file->f_op->write_iter) return -EINVAL;
+#ifdef IOCB_DIRECT
     if (unlikely(!is_sync_kiocb(iocb) && (iocb->ki_flags & IOCB_DIRECT))) return -EOPNOTSUPP;
+#else
+    if (unlikely(!is_sync_kiocb(iocb) && (file->f_flags & O_DIRECT))) return -EOPNOTSUPP;
+#endif
 
     iocb->ki_filp = real_file;
     ret = real_file->f_op->write_iter(iocb, from);
@@ -1456,7 +1474,7 @@ static void nm_clear_dops_sb(struct super_block *sb)
 {
     struct inode *inode;
     struct dentry *dentry;
-    spin_lock(&sb->s_inode_list_lock);
+    nm_sb_inode_lock(sb);
     list_for_each_entry(inode, &sb->s_inodes, i_sb_list) {
         bool is_virtual = nm_inode_is_virtual(inode);
         spin_lock(&inode->i_lock);
@@ -1475,7 +1493,11 @@ static void nm_clear_dops_sb(struct super_block *sb)
                     dentry->d_op = NULL;
                     dentry->d_flags &= ~(DCACHE_OP_REVALIDATE | DCACHE_OP_WEAK_REVALIDATE |
                                          DCACHE_OP_DELETE | DCACHE_OP_PRUNE |
-                                         DCACHE_OP_HASH | DCACHE_OP_COMPARE | DCACHE_OP_REAL | DCACHE_DONTCACHE);
+                                         DCACHE_OP_HASH | DCACHE_OP_COMPARE |
+#ifdef DCACHE_OP_REAL
+                                         DCACHE_OP_REAL |
+#endif
+                                         DCACHE_DONTCACHE);
                 }
             }
             spin_unlock(&dentry->d_lock);
@@ -1485,7 +1507,7 @@ static void nm_clear_dops_sb(struct super_block *sb)
         }
         spin_unlock(&inode->i_lock);
     }
-    spin_unlock(&sb->s_inode_list_lock);
+    nm_sb_inode_unlock(sb);
 }
 
 static void nm_sop_rcu_free(struct rcu_head *head)
@@ -1535,10 +1557,10 @@ static void nm_restore_superblocks(void)
 
         nm_clear_dops_sb(sb);
         shrink_dcache_sb(sb);
-        spin_lock(&sb->s_inode_list_lock);
+        nm_sb_inode_lock(sb);
         list_for_each_entry(inode, &sb->s_inodes, i_sb_list)
             nm_destroy_hijacked_inode(inode);
-        spin_unlock(&sb->s_inode_list_lock);
+        nm_sb_inode_unlock(sb);
         nm_unhook_superblock_locked(nm_sop);
         nm_debug("Successfully cured superblock for dev: 0x%x\n", sb->s_dev);
     }
