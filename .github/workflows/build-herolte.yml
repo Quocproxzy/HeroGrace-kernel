@@ -6,6 +6,9 @@
 
 name: Build HeroGrace Kernel (herolte)
 
+permissions:
+  contents: write
+
 on:
   push:
     branches:
@@ -213,10 +216,7 @@ jobs:
         uses: actions/upload-artifact@v7
         with:
           name: HeroGrace-herolte-AnyKernel3-${{ github.sha }}
-          path: |
-            artifacts/HeroGrace-herolte-AnyKernel3.zip
-            artifacts/Image
-            artifacts/dtb.img
+          path: artifacts/HeroGrace-herolte-AnyKernel3.zip
           if-no-files-found: warn
 
       - name: Upload Manager APK Artifact
@@ -225,3 +225,14 @@ jobs:
           name: Ambatukam-Next-APK-${{ github.sha }}
           path: artifacts/Ambatukam-Next.apk
           if-no-files-found: warn
+
+      - name: Publish GitHub Pre-Release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: build-${{ github.run_number }}
+          name: HeroGrace herolte OneUI-8.5 #${{ github.run_number }}
+          prerelease: true
+          generate_release_notes: false
+          files: |
+            artifacts/HeroGrace-herolte-AnyKernel3.zip
+            artifacts/Ambatukam-Next.apk

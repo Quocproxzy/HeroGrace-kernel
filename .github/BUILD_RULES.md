@@ -25,5 +25,6 @@
   ```
 - Exynos 8890 dùng `boot.img` `HEADER_VER 0`, nên file DTB biên dịch từ `exynos8890_Treble.dtsi` bắt buộc phải đặt tên là **`dt`** (không đặt là `dtb`) ở thư mục gốc của gói zip.
 - Cấu trúc nén của `HeroGrace-herolte-AnyKernel3.zip` phải đặt `anykernel.sh`, `Image`, `dt`, `META-INF/`, `tools/` nằm trực tiếp ở cấp root của file zip (không lồng thêm thư mục cha).
-- Tách riêng 2 Artifact trên GitHub Actions: `HeroGrace-herolte-AnyKernel3-<sha>` (chứa `HeroGrace-herolte-AnyKernel3.zip`, `Image`, `dtb.img`) và `Ambatukam-Next-APK-<sha>` (chứa `Ambatukam-Next.apk`, ký bằng `.github/assets/ambatukam.jks`).
-- Phân biệt rõ: gói flash là `HeroGrace-herolte-AnyKernel3.zip` (nếu tải từ Actions Artifacts thì giải nén 1 lớp ngoài để lấy); còn `Source code (zip)` và `Source code (tar.gz)` là mã nguồn tự động của GitHub Release, không dùng để flash.
+- Tách riêng 2 Artifact trên GitHub Actions: `HeroGrace-herolte-AnyKernel3-<sha>` (chỉ chứa duy nhất `HeroGrace-herolte-AnyKernel3.zip`, bỏ `Image` và `dtb.img` thô) và `Ambatukam-Next-APK-<sha>` (chứa `Ambatukam-Next.apk`, ký bằng `.github/assets/ambatukam.jks`).
+- Xuất thẳng bản phát hành Pre-Release (`softprops/action-gh-release@v2`, tag `build-<run_number>`) đính kèm trực tiếp 2 file trần `HeroGrace-herolte-AnyKernel3.zip` và `Ambatukam-Next.apk` — tải trực tiếp từ mục **Releases** trên GitHub để flash/cài ngay, không bị bọc 2 lớp zip như Actions Artifacts.
+- Lưu ý: `Source code (zip)` và `Source code (tar.gz)` là mã nguồn tự động của GitHub Release, không dùng để flash.
