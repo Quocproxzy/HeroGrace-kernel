@@ -682,10 +682,21 @@ void out_of_memory(struct zonelist *zonelist, gfp_t gfp_mask,
 	}
 
 	p = select_bad_process(&points, totalpages, mpol_mask, force_kill);
-	/* Found nothing?!?! Either we hang forever, or we panic. */
+	/* Found nothing?!?! Kill current userspace task if safe, never panic. */
 	if (!p) {
 		dump_header(NULL, gfp_mask, order, NULL, mpol_mask);
-		panic("Out of memory and no killable processes...\n");
+		if (current->mm && !is_global_init(current) &&
+		    !(current->flags & PF_KTHREAD)) {
+			pr_warn_ratelimited("OOM: no killable processes, killing current (%s:%d)\n",
+					    current->comm, task_pid_nr(current));
+			do_send_sig_info(SIGKILL, SEND_SIG_FORCED, current, true);
+			set_thread_flag(TIF_MEMDIE);
+			schedule_timeout_killable(1);
+			return;
+		}
+		pr_warn_ratelimited("OOM: no killable processes, skipping panic to prevent reboot\n");
+		schedule_timeout_killable(1);
+		return;
 	}
 	if (p != (void *)-1UL) {
 		oom_kill_process(p, gfp_mask, order, points, totalpages, NULL,
