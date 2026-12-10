@@ -215,6 +215,9 @@ static bool ksu_is_dirty_access_query(const char *scon, const char *tcon)
 {
     int i;
 
+    if (strstr(scon, "u:r:kernel:") && strstr(tcon, ":adb_data_file:"))
+        return true;
+
     for (i = 0; i < ARRAY_SIZE(ksu_dirty_rules); i++) {
         const struct ksu_dirty_rule *r = &ksu_dirty_rules[i];
         if (!strcmp(scon, r->scon) && !strcmp(tcon, r->tcon))

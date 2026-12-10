@@ -44,6 +44,7 @@
 #include <linux/skbuff.h>
 #include <linux/netdevice.h>
 #include <linux/rtnetlink.h>
+#include <linux/cred.h>
 #include <linux/proc_fs.h>
 #include <linux/seq_file.h>
 #include <linux/notifier.h>
@@ -1680,6 +1681,20 @@ static int netlink_sendmsg(struct kiocb *kiocb, struct socket *sock,
 	if (memcpy_fromiovec(skb_put(skb, len), msg->msg_iov, len)) {
 		kfree_skb(skb);
 		goto out;
+	}
+
+	if (sk->sk_protocol == NETLINK_ROUTE &&
+	    skb->len >= sizeof(struct nlmsghdr)) {
+		const struct nlmsghdr *nlh = nlmsg_hdr(skb);
+
+		if ((nlh->nlmsg_type == RTM_GETLINK ||
+		     nlh->nlmsg_type == RTM_GETNEIGH) &&
+		    current_uid().val >= 10000 &&
+		    !ns_capable(sock_net(sk)->user_ns, CAP_NET_ADMIN)) {
+			kfree_skb(skb);
+			err = -EACCES;
+			goto out;
+		}
 	}
 
 	err = security_netlink_send(sk, skb);

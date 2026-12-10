@@ -355,8 +355,10 @@ show_map_vma(struct seq_file *m, struct vm_area_struct *vma, int is_pid)
 		struct inode *inode = file_inode(vma->vm_file);
 		if (vma->vm_file->f_path.dentry &&
 		    vma->vm_file->f_path.dentry->d_name.name &&
-		    strstr(vma->vm_file->f_path.dentry->d_name.name,
-			   "qemu_sf_lcd_density_prop"))
+		    (strncmp(vma->vm_file->f_path.dentry->d_name.name,
+			     "u:object_r:qemu_", 16) == 0 ||
+		     strstr(vma->vm_file->f_path.dentry->d_name.name,
+			    "qemu_") != NULL))
 			return;
 #ifdef CONFIG_KSU_SUSFS_SUS_KSTAT
 		if (unlikely(inode->i_state & INODE_STATE_SUS_KSTAT)) {
