@@ -316,6 +316,9 @@ static __nocfi ssize_t ksu_sel_write(struct file *file, const char __user *ubuf,
 
     if (ino == KSU_SEL_CONTEXT_INO) {
         if (ksu_should_hide_context(kbuf)) {
+            char *tx = simple_transaction_get(file, ubuf, size);
+            if (IS_ERR(tx))
+                return PTR_ERR(tx);
             pr_info_ratelimited("selinux_hide: blocked context: %.40s\n", kbuf);
             return -EINVAL;
         }

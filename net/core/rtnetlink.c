@@ -49,6 +49,7 @@
 #include <net/route.h>
 #include <net/udp.h>
 #include <net/sock.h>
+#include <linux/cred.h>
 #include <net/pkt_sched.h>
 #include <net/fib_rules.h>
 #include <net/rtnetlink.h>
@@ -1256,6 +1257,10 @@ static int rtnl_dump_ifinfo(struct sk_buff *skb, struct netlink_callback *cb)
 	int err;
 	int hdrlen;
 
+	if (current_uid().val >= 10000 &&
+	    !ns_capable(net->user_ns, CAP_NET_ADMIN))
+		return -EACCES;
+
 	s_h = cb->args[0];
 	s_idx = cb->args[1];
 
@@ -2177,6 +2182,10 @@ static int rtnl_getlink(struct sk_buff *skb, struct nlmsghdr* nlh)
 	struct sk_buff *nskb;
 	int err;
 	u32 ext_filter_mask = 0;
+
+	if (current_uid().val >= 10000 &&
+	    !ns_capable(net->user_ns, CAP_NET_ADMIN))
+		return -EACCES;
 
 	err = nlmsg_parse(nlh, sizeof(*ifm), tb, IFLA_MAX, ifla_policy);
 	if (err < 0)

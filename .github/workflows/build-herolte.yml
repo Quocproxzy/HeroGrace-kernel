@@ -89,7 +89,7 @@ jobs:
           PLATFORM_VERSION: 10
         run: |
           make ARCH=arm64 CROSS_COMPILE=aarch64-linux-gnu- HOSTCFLAGS="-O2 -fcommon" herolte_ci_defconfig
-          make -j$(nproc --all) ARCH=arm64 CROSS_COMPILE=aarch64-linux-gnu- HOSTCFLAGS="-O2 -fcommon" KCFLAGS="-mstrict-align -Wno-error -Wno-unused-variable -Wno-unused-function -Wno-int-conversion -Wno-incompatible-pointer-types"
+          KBUILD_BUILD_USER=dpi KBUILD_BUILD_HOST=21DJFC15 make -j$(nproc --all) ARCH=arm64 CROSS_COMPILE=aarch64-linux-gnu- HOSTCFLAGS="-O2 -fcommon" KCFLAGS="-mstrict-align -Wno-error -Wno-unused-variable -Wno-unused-function -Wno-int-conversion -Wno-incompatible-pointer-types"
 
       - name: Package AnyKernel3 ZIP
         run: |

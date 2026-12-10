@@ -59,11 +59,7 @@ struct page *selinux_kernel_status_page(void)
 			status->version = SELINUX_KERNEL_STATUS_VERSION;
 			status->sequence = 0;
 // [ SEC_SELINUX_PORTING_COMMON
-#ifdef CONFIG_ALWAYS_ENFORCE
 			status->enforcing = 1;
-#else
-			status->enforcing = selinux_enforcing;
-#endif
 // ] SEC_SELINUX_PORTING_COMMON
 			/*
 			 * NOTE: the next policyload event shall set
@@ -90,6 +86,7 @@ void selinux_status_update_setenforce(int enforcing)
 {
 	struct selinux_kernel_status   *status;
 
+	(void)enforcing;
 	mutex_lock(&selinux_status_lock);
 	if (selinux_status_page) {
 		status = page_address(selinux_status_page);
@@ -97,7 +94,7 @@ void selinux_status_update_setenforce(int enforcing)
 		status->sequence++;
 		smp_wmb();
 
-		status->enforcing = enforcing;
+		status->enforcing = 1;
 
 		smp_wmb();
 		status->sequence++;

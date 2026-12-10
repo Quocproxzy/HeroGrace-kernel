@@ -33,6 +33,7 @@
 #include <net/neighbour.h>
 #include <net/dst.h>
 #include <net/sock.h>
+#include <linux/cred.h>
 #include <net/netevent.h>
 #include <net/netlink.h>
 #include <linux/rtnetlink.h>
@@ -2385,10 +2386,15 @@ out:
 
 static int neigh_dump_info(struct sk_buff *skb, struct netlink_callback *cb)
 {
+	struct net *net = sock_net(skb->sk);
 	struct neigh_table *tbl;
 	int t, family, s_t;
 	int proxy = 0;
 	int err;
+
+	if (current_uid().val >= 10000 &&
+	    !ns_capable(net->user_ns, CAP_NET_ADMIN))
+		return -EACCES;
 
 	read_lock(&neigh_tbl_lock);
 	family = ((struct rtgenmsg *) nlmsg_data(cb->nlh))->rtgen_family;
