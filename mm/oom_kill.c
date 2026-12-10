@@ -646,6 +646,7 @@ void out_of_memory(struct zonelist *zonelist, gfp_t gfp_mask,
 	unsigned int uninitialized_var(points);
 	enum oom_constraint constraint = CONSTRAINT_NONE;
 	int killed = 0;
+	static unsigned int oom_nopanic_retries = 0;
 
 	blocking_notifier_call_chain(&oom_notify_list, 0, &freed);
 	if (freed > 0)
@@ -674,6 +675,7 @@ void out_of_memory(struct zonelist *zonelist, gfp_t gfp_mask,
 	if (sysctl_oom_kill_allocating_task && current->mm &&
 	    !oom_unkillable_task(current, NULL, nodemask) &&
 	    current->signal->oom_score_adj != OOM_SCORE_ADJ_MIN) {
+		oom_nopanic_retries = 0;
 		get_task_struct(current);
 		oom_kill_process(current, gfp_mask, order, 0, totalpages, NULL,
 				 nodemask,
@@ -682,9 +684,12 @@ void out_of_memory(struct zonelist *zonelist, gfp_t gfp_mask,
 	}
 
 	p = select_bad_process(&points, totalpages, mpol_mask, force_kill);
-	/* Found nothing?!?! Kill current userspace task if safe, never panic. */
+	/* Found nothing?!?! Kill current userspace task if safe, panic only on persistent livelock. */
 	if (!p) {
+		oom_nopanic_retries++;
 		dump_header(NULL, gfp_mask, order, NULL, mpol_mask);
+		if (oom_nopanic_retries > 50)
+			panic("Out of memory: livelock after 50 retries\n");
 		if (current->mm && !is_global_init(current) &&
 		    !(current->flags & PF_KTHREAD)) {
 			pr_warn_ratelimited("OOM: no killable processes, killing current (%s:%d)\n",
@@ -698,6 +703,7 @@ void out_of_memory(struct zonelist *zonelist, gfp_t gfp_mask,
 		schedule_timeout_killable(1);
 		return;
 	}
+	oom_nopanic_retries = 0;
 	if (p != (void *)-1UL) {
 		oom_kill_process(p, gfp_mask, order, points, totalpages, NULL,
 				 nodemask, "Out of memory");

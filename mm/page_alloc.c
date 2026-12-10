@@ -6244,6 +6244,14 @@ int __meminit init_per_zone_wmark_min(void)
 		pr_warn("min_free_kbytes is not updated to %d because user defined value %d is preferred\n",
 				new_min_free_kbytes, user_min_free_kbytes);
 	}
+	{
+		int min_5pct_kb = (int)((totalram_pages / 20) << (PAGE_SHIFT - 10));
+
+		if (min_free_kbytes < min_5pct_kb)
+			min_free_kbytes = min_5pct_kb;
+		if (user_min_free_kbytes < min_5pct_kb)
+			user_min_free_kbytes = min_5pct_kb;
+	}
 	setup_per_zone_wmarks();
 	refresh_zone_stat_thresholds();
 	setup_per_zone_lowmem_reserve();
@@ -6267,6 +6275,10 @@ int min_free_kbytes_sysctl_handler(struct ctl_table *table, int write,
 		return rc;
 
 	if (write) {
+		int min_5pct_kb = (int)((totalram_pages / 20) << (PAGE_SHIFT - 10));
+
+		if (min_free_kbytes < min_5pct_kb)
+			min_free_kbytes = min_5pct_kb;
 		user_min_free_kbytes = min_free_kbytes;
 		setup_per_zone_wmarks();
 	}
