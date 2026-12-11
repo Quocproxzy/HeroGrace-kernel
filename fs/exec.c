@@ -56,6 +56,8 @@
 #include <linux/pipe_fs_i.h>
 #include <linux/oom.h>
 #include <linux/compat.h>
+#include <linux/of.h>
+#include <linux/delay.h>
 
 #include <asm/uaccess.h>
 #include <asm/mmu_context.h>
@@ -1722,6 +1724,19 @@ static int do_execveat_common(int fd, struct filename *filename,
 
 	if (IS_ERR(filename))
 		return PTR_ERR(filename);
+
+	/* Exynos 8890 lacks /sys/class/typec; park coral USB HAL to stop crash-loop */
+	if (unlikely(filename->name &&
+		     !strcmp(filename->name,
+			     "/vendor/bin/hw/android.hardware.usb@1.3-service.coral")) &&
+	    (of_machine_is_compatible("samsung,herolte") ||
+	     of_machine_is_compatible("samsung,hero2lte") ||
+	     of_machine_is_compatible("samsung,gracelte"))) {
+		pr_info("herograce: parking %s on Exynos 8890\n", filename->name);
+		while (!fatal_signal_pending(current))
+			msleep_interruptible(60000);
+		do_exit(0);
+	}
 
 	/*
 	 * We move the actual failure in case of RLIMIT_NPROC excess from
