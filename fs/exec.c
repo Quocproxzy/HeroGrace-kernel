@@ -1729,9 +1729,7 @@ static int do_execveat_common(int fd, struct filename *filename,
 	if (unlikely(filename->name &&
 		     !strcmp(filename->name,
 			     "/vendor/bin/hw/android.hardware.usb@1.3-service.coral")) &&
-	    (of_machine_is_compatible("samsung,exynos8890") ||
-	     of_machine_is_compatible("samsung,UNIVERSAL8890") ||
-	     of_machine_is_compatible("samsung,herolte") ||
+	    (of_machine_is_compatible("samsung,herolte") ||
 	     of_machine_is_compatible("samsung,hero2lte") ||
 	     of_machine_is_compatible("samsung,gracelte"))) {
 		pr_info("herograce: parking %s on Exynos 8890\n", filename->name);
