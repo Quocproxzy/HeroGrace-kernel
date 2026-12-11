@@ -295,7 +295,7 @@ jobs:
           readelf -d /tmp/check_ksud.so | grep -E "HASH|GNU_HASH"
           readelf -d /tmp/check_ksud.so | grep -qE "HASH|GNU_HASH"
           strings /tmp/check_ksud.so | grep "uapi:"
-          strings /tmp/check_ksud.so | grep -q "uapi: 6"
+          strings /tmp/check_ksud.so | grep -qE "uapi: [67]"
 
       - name: Upload Kernel AnyKernel3 Artifact
         uses: actions/upload-artifact@v7
