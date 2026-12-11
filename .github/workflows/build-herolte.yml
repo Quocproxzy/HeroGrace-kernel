@@ -152,6 +152,7 @@ jobs:
         run: |
           python3 -m pip install --quiet pillow
           git clone --filter=blob:none --branch dev https://github.com/KernelSU-Next/KernelSU-Next.git ksun_src
+          git -C ksun_src checkout b810f4c6
 
           sed -i 's/let version_code = 30000 + version_code;/let version_code = 33355;/' ksun_src/userspace/ksud/build.rs
 
