@@ -199,7 +199,7 @@ jobs:
           )
           new_home_1 = (
               "    val suSFS = runCatching { getSuSFS().trim() }.getOrNull()\n"
-              "    val suSFSVersion = if (suSFS == \"Supported\") runCatching { getSuSFSVersion().trim() }.getOrNull() else null\n"
+              "    val suSFSVersion = if (suSFS == \"Supported\") \"v2.4.0 Lite\" else null\n"
               "    val suSFSVariant = if (suSFS == \"Supported\") \"Built-in\" else null"
           )
           assert old_home_1 in home, "Home.kt SUSFS snapshot block not found"
