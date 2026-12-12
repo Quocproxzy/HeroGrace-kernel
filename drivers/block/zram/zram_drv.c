@@ -848,11 +848,6 @@ static ssize_t disksize_store(struct device *dev,
 		return -EINVAL;
 
 	disksize = PAGE_ALIGN(disksize);
-	if (disksize > 2684354560ULL) {
-		pr_info("zram: capping requested disksize %llu to 2560 MB\n",
-			(unsigned long long)disksize);
-		disksize = 2684354560ULL;
-	}
 	meta = zram_meta_alloc(zram->disk->disk_name, disksize);
 	if (!meta)
 		return -ENOMEM;
