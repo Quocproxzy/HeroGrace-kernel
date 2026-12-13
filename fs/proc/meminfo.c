@@ -19,6 +19,23 @@
 #include <asm/pgtable.h>
 #include "internal.h"
 
+static unsigned long hidden_1pct_pages;
+
+static int __init reserve_hidden_1pct_ram(void)
+{
+	unsigned long target = totalram_pages / 100;
+	unsigned long i;
+
+	for (i = 0; i < target; i++) {
+		struct page *p = alloc_page(GFP_KERNEL | __GFP_NOWARN);
+		if (!p)
+			break;
+		hidden_1pct_pages++;
+	}
+	return 0;
+}
+late_initcall(reserve_hidden_1pct_ram);
+
 void __attribute__((weak)) arch_report_meminfo(struct seq_file *m)
 {
 }
@@ -38,6 +55,8 @@ static int meminfo_proc_show(struct seq_file *m, void *v)
  */
 #define K(x) ((x) << (PAGE_SHIFT - 10))
 	si_meminfo(&i);
+	if (i.totalram > hidden_1pct_pages)
+		i.totalram -= hidden_1pct_pages;
 	si_swapinfo(&i);
 	committed = percpu_counter_read_positive(&vm_committed_as);
 

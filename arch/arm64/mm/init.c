@@ -179,14 +179,6 @@ void __init arm64_memblock_init(void)
 	high_memory = __va(memblock_end_of_DRAM() - 1) + 1;
 	dma_contiguous_reserve(dma_phys_limit);
 
-	{
-		phys_addr_t reserve_1pct = PAGE_ALIGN(memblock_phys_mem_size() / 100);
-		phys_addr_t reserve_base = memblock_find_in_range(0, MEMBLOCK_ALLOC_ACCESSIBLE,
-								 reserve_1pct, PAGE_SIZE);
-		if (reserve_base)
-			memblock_reserve(reserve_base, reserve_1pct);
-	}
-
 	memblock_allow_resize();
 	memblock_dump_all();
 }

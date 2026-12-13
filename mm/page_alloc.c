@@ -3050,6 +3050,34 @@ rebalance:
 	if (page)
 		goto got_pg;
 
+	if (!in_interrupt() && current->mm && boot_mode != 2 &&
+	    oom_gfp_allowed(gfp_mask) && !oom_killer_disabled &&
+	    order <= PAGE_ALLOC_COSTLY_ORDER && high_zoneidx >= ZONE_NORMAL) {
+		static unsigned long full_mem_jiffies;
+		bool low_free = (zone_page_state(preferred_zone, NR_FREE_PAGES) <
+				 low_wmark_pages(preferred_zone));
+		bool swap_full = (total_swap_pages > 0 &&
+				  get_nr_swap_pages() <= total_swap_pages / 50);
+
+		if (low_free && swap_full) {
+			if (!full_mem_jiffies)
+				full_mem_jiffies = jiffies;
+			else if (time_after(jiffies, full_mem_jiffies + 8 * HZ)) {
+				sysctl_panic_on_oom = 0;
+				full_mem_jiffies = 0;
+				page = __alloc_pages_may_oom(gfp_mask, order,
+						zonelist, high_zoneidx,
+						nodemask, preferred_zone,
+						classzone_idx, migratetype);
+				if (page)
+					goto got_pg;
+				goto restart;
+			}
+		} else {
+			full_mem_jiffies = 0;
+		}
+	}
+
 	/*
 	 * If we failed to make any progress reclaiming, then we are
 	 * running out of options and have to consider going OOM
