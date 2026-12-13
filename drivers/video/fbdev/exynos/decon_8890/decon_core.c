@@ -1582,6 +1582,7 @@ static int decon_blank(int blank_mode, struct fb_info *info)
 	switch (blank_mode) {
 	case FB_BLANK_POWERDOWN:
 	case FB_BLANK_NORMAL:
+	case FB_BLANK_VSYNC_SUSPEND:
 		DISP_SS_EVENT_LOG(DISP_EVT_BLANK, &decon->sd, ktime_set(0, 0));
 		ret = decon_disable(decon);
 		#ifdef CONFIG_POWERSUSPEND
@@ -1603,7 +1604,6 @@ static int decon_blank(int blank_mode, struct fb_info *info)
 			goto blank_exit;
 		}
 		break;
-	case FB_BLANK_VSYNC_SUSPEND:
 	case FB_BLANK_HSYNC_SUSPEND:
 	default:
 		ret = -EINVAL;
@@ -4291,29 +4291,29 @@ static int decon_ioctl(struct fb_info *info, unsigned int cmd,
 		}
 		decon_info("%s : pwr mode : %d\n", __func__, pwr_mode);
 		switch (pwr_mode) {
-			case DECON_POWER_MODE_DOZE :
-				decon_info("%s DOZE MODE \n", __func__);
-				if (decon->vsync_backup == true)
+			case DECON_POWER_MODE_OFF:
+			case DECON_POWER_MODE_DOZE:
+			case DECON_POWER_MODE_DOZE_SUSPEND:
+				decon_info("%s POWER_MODE_OFF/DOZE(%d)\n", __func__, pwr_mode);
+				if (decon->ignore_vsync) {
 					decon->ignore_vsync = false;
-				ret = decon_doze_enable(decon);
+					decon->vsync_backup = false;
+				}
+				ret = decon_disable(decon);
 				if (ret) {
-					decon_err("ERR:%s:failed to decon_doze_enable():%d\n", __func__, ret);
+					decon_err("ERR:%s:failed to decon_disable():%d\n", __func__, ret);
 					ret = 0;
 				}
 				break;
-			case DECON_POWER_MODE_DOZE_SUSPEND :
-				decon_info("%s DOZE SUSPEND MODE \n", __func__);
-				if (decon->ignore_vsync == false) {
-					decon->ignore_vsync = true;
-					decon->vsync_backup = true;
+			case DECON_POWER_MODE_NORMAL:
+				decon_info("%s POWER_MODE_NORMAL\n", __func__);
+				if (decon->vsync_backup) {
+					decon->ignore_vsync = false;
+					decon->vsync_backup = false;
 				}
-				ret = decon_doze_suspend(decon);
+				ret = decon_enable(decon);
 				if (ret) {
-					decon_err("ERR:%s:failed to decon_doze_enable():%d\n", __func__, ret);
-					if (decon->vsync_backup == true) {
-						decon->ignore_vsync = false;
-						decon->vsync_backup = false;
-					}
+					decon_err("ERR:%s:failed to decon_enable():%d\n", __func__, ret);
 					ret = 0;
 				}
 				break;
