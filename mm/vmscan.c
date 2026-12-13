@@ -3551,6 +3551,35 @@ out:
 	 * if another caller entered the allocator slow path while kswapd
 	 * was awake, order will remain at the higher level
 	 */
+	{
+		static unsigned long full_mem_jiffies = 0;
+		bool low_free = false;
+		bool swap_full = (total_swap_pages > 0 &&
+				  get_nr_swap_pages() <= total_swap_pages / 50);
+
+		for (i = 0; i < pgdat->nr_zones; i++) {
+			struct zone *z = pgdat->node_zones + i;
+			if (populated_zone(z) &&
+			    zone_page_state(z, NR_FREE_PAGES) < low_wmark_pages(z)) {
+				low_free = true;
+				break;
+			}
+		}
+
+		if (low_free && swap_full) {
+			if (!full_mem_jiffies)
+				full_mem_jiffies = jiffies;
+			else if (time_after(jiffies, full_mem_jiffies + 8 * HZ)) {
+				sysctl_panic_on_oom = 0;
+				out_of_memory(node_zonelist(pgdat->node_id, GFP_KERNEL),
+					      GFP_KERNEL, order, NULL, true);
+				full_mem_jiffies = 0;
+			}
+		} else {
+			full_mem_jiffies = 0;
+		}
+	}
+
 	*classzone_idx = end_zone;
 	return order;
 }

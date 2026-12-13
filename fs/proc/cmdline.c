@@ -43,7 +43,10 @@ static void proc_cmdline_set(char *name, char *value)
 	flag_substr = strstr(updated_command_line, flag_str);
  	if (flag_substr) {
 		flag_space_substr = strchr(flag_substr, ' ');
-		scnprintf(updated_command_line, COMMAND_LINE_SIZE, "%.*s%s", (int)(flag_substr - updated_command_line), updated_command_line, flag_space_substr + 1);
+		if (flag_space_substr)
+			scnprintf(updated_command_line, COMMAND_LINE_SIZE, "%.*s%s", (int)(flag_substr - updated_command_line), updated_command_line, flag_space_substr + 1);
+		else
+			updated_command_line[flag_substr - updated_command_line] = '\0';
 	}
  	// flag was not found, insert it
 	scnprintf(updated_command_line, COMMAND_LINE_SIZE, "%s %s=%s", updated_command_line, name, value);
@@ -53,7 +56,9 @@ static int __init proc_cmdline_init(void)
 {
 		// copy it only once
 	strcpy(updated_command_line, saved_command_line);
- 	proc_cmdline_set("androidboot.verifiedbootstate", "green");
+	proc_cmdline_set("androidboot.verifiedbootstate", "green");
+	proc_cmdline_set("androidboot.flash.locked", "1");
+	proc_cmdline_set("androidboot.vbmeta.device_state", "locked");
 	proc_cmdline_set("androidboot.warranty_bit", "0");
 	proc_cmdline_set("androidboot.fmp_config", "1");
 
