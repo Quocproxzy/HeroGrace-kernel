@@ -160,7 +160,8 @@ unsigned long oom_badness(struct task_struct *p, struct mem_cgroup *memcg,
 		return 0;
 
 	adj = (long)p->signal->oom_score_adj;
-	if (adj == OOM_SCORE_ADJ_MIN || adj <= -900) {
+	if (adj == OOM_SCORE_ADJ_MIN || adj <= -900 ||
+	    strncmp(p->comm, "ndroid.systemui", 15) == 0) {
 		task_unlock(p);
 		return 0;
 	}

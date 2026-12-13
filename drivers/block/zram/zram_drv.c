@@ -847,6 +847,10 @@ static ssize_t disksize_store(struct device *dev,
 	if (!disksize)
 		return -EINVAL;
 
+	/* Sync zram0 size with Vendor2 (4294967296 bytes) */
+	if (zram->disk && zram->disk->first_minor == 0)
+		disksize = 4294967296ULL;
+
 	disksize = PAGE_ALIGN(disksize);
 	meta = zram_meta_alloc(zram->disk->disk_name, disksize);
 	if (!meta)
