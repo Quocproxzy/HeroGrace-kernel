@@ -2084,7 +2084,7 @@ static int android_reboot_notifier(struct notifier_block *nb,
 	case SYS_POWER_OFF:
 		if (dev && dev->enabled && dev->cdev && dev->cdev->gadget) {
 			usb_gadget_disconnect(dev->cdev->gadget);
-			mdelay(50);
+			mdelay(800);
 		}
 		break;
 	default:
