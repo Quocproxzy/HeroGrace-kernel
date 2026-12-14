@@ -197,12 +197,42 @@ jobs:
               "Built-in Zygisk (SUSFS Stealth)",
               "Enable embedded NeoZygisk with kernel-level anonymous VMA hiding (reboot required)",
           )
+          vi_pair = (
+              "Zygisk tích hợp (Ẩn danh SUSFS)",
+              "Bật NeoZygisk nhúng sẵn kèm ẩn vùng nhớ vô danh tầng nhân (cần khởi động lại)",
+          )
+          ru_pair = (
+              "Встроенный Zygisk (SUSFS Stealth)",
+              "Включить встроенный NeoZygisk со скрытием анонимной памяти на уровне ядра (нужна перезагрузка)",
+          )
+          in_pair = (
+              "Zygisk Bawaan (SUSFS Stealth)",
+              "Aktifkan NeoZygisk tertanam dengan penyembunyian VMA anonim tingkat kernel (perlu mulai ulang)",
+          )
+          es_pair = (
+              "Zygisk integrado (SUSFS Stealth)",
+              "Activar NeoZygisk integrado con ocultación de VMA anónima a nivel de kernel (requiere reinicio)",
+          )
+          ja_pair = (
+              "内蔵 Zygisk（SUSFS ステルス）",
+              "カーネルレベルの匿名 VMA 隠蔽を備えた内蔵 NeoZygisk を有効化（再起動が必要）",
+          )
+          ko_pair = (
+              "내장 Zygisk (SUSFS 스텔스)",
+              "커널 수준 익명 VMA 숨김이 포함된 내장 NeoZygisk 활성화(재부팅 필요)",
+          )
+          tr_pair = (
+              "Yerleşik Zygisk (SUSFS Gizlilik)",
+              "Çekirdek düzeyinde anonim VMA gizlemeli gömülü NeoZygisk'i etkinleştir (yeniden başlatma gerekir)",
+          )
+          ar_pair = (
+              "Zygisk المدمج (تخفي SUSFS)",
+              "تفعيل NeoZygisk المدمج مع إخفاء الذاكرة المجهولة على مستوى النواة (يتطلب إعادة التشغيل)",
+          )
           translations = {
               "values": default_pair,
-              "values-vi": (
-                  "Zygisk tích hợp (Ẩn danh SUSFS)",
-                  "Bật NeoZygisk nhúng sẵn kèm ẩn vùng nhớ vô danh tầng nhân (cần khởi động lại)",
-              ),
+              "values-vi": vi_pair,
+              "values-vi-rVN": vi_pair,
               "values-zh-rCN": (
                   "内置 Zygisk（SUSFS 隐身）",
                   "启用内置 NeoZygisk 及内核级匿名内存隐藏（需重启生效）",
@@ -211,38 +241,24 @@ jobs:
                   "內建 Zygisk（SUSFS 隱身）",
                   "啟用內建 NeoZygisk 與核心級匿名記憶體隱藏（需重新開機）",
               ),
-              "values-ru": (
-                  "Встроенный Zygisk (SUSFS Stealth)",
-                  "Включить встроенный NeoZygisk со скрытием анонимной памяти на уровне ядра (нужна перезагрузка)",
-              ),
-              "values-in": (
-                  "Zygisk Bawaan (SUSFS Stealth)",
-                  "Aktifkan NeoZygisk tertanam dengan penyembunyian VMA anonim tingkat kernel (perlu mulai ulang)",
-              ),
-              "values-es": (
-                  "Zygisk integrado (SUSFS Stealth)",
-                  "Activar NeoZygisk integrado con ocultación de VMA anónima a nivel de kernel (requiere reinicio)",
-              ),
+              "values-ru": ru_pair,
+              "values-ru-rRU": ru_pair,
+              "values-in": in_pair,
+              "values-in-rID": in_pair,
+              "values-es": es_pair,
+              "values-es-rEM": es_pair,
               "values-pt-rBR": (
                   "Zygisk integrado (SUSFS Stealth)",
                   "Ativar NeoZygisk integrado com ocultação de VMA anônima no kernel (requer reinicialização)",
               ),
-              "values-ja": (
-                  "内蔵 Zygisk（SUSFS ステルス）",
-                  "カーネルレベルの匿名 VMA 隠蔽を備えた内蔵 NeoZygisk を有効化（再起動が必要）",
-              ),
-              "values-ko": (
-                  "내장 Zygisk (SUSFS 스텔스)",
-                  "커널 수준 익명 VMA 숨김이 포함된 내장 NeoZygisk 활성화(재부팅 필요)",
-              ),
-              "values-tr": (
-                  "Yerleşik Zygisk (SUSFS Gizlilik)",
-                  "Çekirdek düzeyinde anonim VMA gizlemeli gömülü NeoZygisk'i etkinleştir (yeniden başlatma gerekir)",
-              ),
-              "values-ar": (
-                  "Zygisk المدمج (تخفي SUSFS)",
-                  "تفعيل NeoZygisk المدمج مع إخفاء الذاكرة المجهولة على مستوى النواة (يتطلب إعادة التشغيل)",
-              ),
+              "values-ja": ja_pair,
+              "values-ja-rJP": ja_pair,
+              "values-ko": ko_pair,
+              "values-ko-rKR": ko_pair,
+              "values-tr": tr_pair,
+              "values-tr-rTR": tr_pair,
+              "values-ar": ar_pair,
+              "values-ar-rSA": ar_pair,
           }
 
           for vdir in sorted(Path("app/src/main/res").glob("values*")):
