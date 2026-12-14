@@ -4297,16 +4297,15 @@ static int decon_ioctl(struct fb_info *info, unsigned int cmd,
 		switch (pwr_mode) {
 			case DECON_POWER_MODE_OFF:
 			case DECON_POWER_MODE_DOZE:
-			case DECON_POWER_MODE_DOZE_SUSPEND: {
-				struct fb_info *fbinfo = decon->win[decon->dt.dft_win]->fbinfo;
+			case DECON_POWER_MODE_DOZE_SUSPEND:
 				decon_info("%s POWER_MODE_OFF/DOZE(%d)\n", __func__, pwr_mode);
 				if (decon->ignore_vsync) {
 					decon->ignore_vsync = false;
 					decon->vsync_backup = false;
 				}
-				if (fbinfo) {
+				if (info) {
 					console_lock();
-					ret = fb_blank(fbinfo, FB_BLANK_POWERDOWN);
+					ret = fb_blank(info, FB_BLANK_POWERDOWN);
 					console_unlock();
 				} else {
 					ret = decon_disable(decon);
@@ -4316,17 +4315,15 @@ static int decon_ioctl(struct fb_info *info, unsigned int cmd,
 					ret = 0;
 				}
 				break;
-			}
-			case DECON_POWER_MODE_NORMAL: {
-				struct fb_info *fbinfo = decon->win[decon->dt.dft_win]->fbinfo;
+			case DECON_POWER_MODE_NORMAL:
 				decon_info("%s POWER_MODE_NORMAL\n", __func__);
 				if (decon->vsync_backup) {
 					decon->ignore_vsync = false;
 					decon->vsync_backup = false;
 				}
-				if (fbinfo) {
+				if (info) {
 					console_lock();
-					ret = fb_blank(fbinfo, FB_BLANK_UNBLANK);
+					ret = fb_blank(info, FB_BLANK_UNBLANK);
 					console_unlock();
 				} else {
 					ret = decon_enable(decon);
@@ -4336,7 +4333,6 @@ static int decon_ioctl(struct fb_info *info, unsigned int cmd,
 					ret = 0;
 				}
 				break;
-			}
 		}
 		break;
 #endif
