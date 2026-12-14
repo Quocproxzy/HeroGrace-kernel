@@ -267,11 +267,18 @@ jobs:
                   continue
               txt = sfile.read_text(encoding="utf-8")
               title, summary = translations.get(vdir.name, default_pair)
+              is_vi = vdir.name in ("values-vi", "values-vi-rVN")
+              st_active = "Đang hoạt động" if is_vi else "Active"
+              st_pending = "Cần khởi động lại / Chưa nạp" if is_vi else "Reboot required / Not loaded"
               add = ""
               if 'name="zygisk_builtin_title"' not in txt:
                   add += f'    <string name="zygisk_builtin_title">{saxutils.escape(title)}</string>\n'
               if 'name="zygisk_builtin_summary"' not in txt:
                   add += f'    <string name="zygisk_builtin_summary">{saxutils.escape(summary)}</string>\n'
+              if 'name="zygisk_builtin_status_active"' not in txt:
+                  add += f'    <string name="zygisk_builtin_status_active">{saxutils.escape(st_active)}</string>\n'
+              if 'name="zygisk_builtin_status_pending"' not in txt:
+                  add += f'    <string name="zygisk_builtin_status_pending">{saxutils.escape(st_pending)}</string>\n'
               if add and "</resources>" in txt:
                   sfile.write_text(txt.replace("</resources>", add + "</resources>", 1), encoding="utf-8")
                   print("Localized zygisk_builtin in", vdir.name)
@@ -279,7 +286,7 @@ jobs:
 
           mkdir -p app/src/main/assets
           python3 - << 'PYEOF'
-          import json, urllib.request, zipfile
+          import json, urllib.request, zipfile, io
           req = urllib.request.Request(
               "https://api.github.com/repos/JingMatrix/NeoZygisk/releases/latest",
               headers={"User-Agent": "HeroGrace-CI"}
@@ -290,9 +297,38 @@ jobs:
           assert assets, f"No zip asset found in NeoZygisk release: {rel.get('tag_name')}"
           url = assets[0]["browser_download_url"]
           print("Downloading NeoZygisk:", assets[0]["name"], url)
-          urllib.request.urlretrieve(url, "app/src/main/assets/zygisk_builtin.zip")
+          raw = urllib.request.urlopen(url, timeout=30).read()
+          with zipfile.ZipFile(io.BytesIO(raw), "r") as zin, zipfile.ZipFile(
+              "app/src/main/assets/zygisk_builtin.zip", "w", zipfile.ZIP_DEFLATED
+          ) as zout:
+              names = set(zin.namelist())
+              for fn in ("post-fs-data.sh", "service.sh", "uninstall.sh", "action.sh", "sepolicy.rule"):
+                  if fn in names:
+                      zout.writestr(fn, zin.read(fn))
+              if "module.prop" in names:
+                  mp = zin.read("module.prop").decode("utf-8", "replace")
+                  lines = []
+                  for line in mp.splitlines():
+                      if line.startswith("id="):
+                          lines.append("id=ambatukam_zygisk")
+                      elif line.startswith("name="):
+                          lines.append("name=Ambatukam Built-in Zygisk")
+                      else:
+                          lines.append(line)
+                  zout.writestr("module.prop", "\n".join(lines) + "\n")
+              mapping = {
+                  "bin/arm64-v8a/zygiskd": "bin/zygiskd64",
+                  "bin/armeabi-v7a/zygiskd": "bin/zygiskd32",
+                  "lib/arm64-v8a/libzygisk.so": "lib64/libzygisk.so",
+                  "lib/arm64-v8a/libzygisk_ptrace.so": "bin/zygisk-ptrace64",
+                  "lib/armeabi-v7a/libzygisk.so": "lib/libzygisk.so",
+              }
+              for src, dst in mapping.items():
+                  assert src in names, f"Missing {src} in NeoZygisk zip"
+                  zout.writestr(dst, zin.read(src))
           with zipfile.ZipFile("app/src/main/assets/zygisk_builtin.zip", "r") as zf:
               assert zf.testzip() is None, "Corrupt zygisk_builtin.zip"
+              print("Packed zygisk_builtin.zip:", zf.namelist())
           PYEOF
 
           python3 - << 'PYEOF'
@@ -361,24 +397,34 @@ jobs:
               "            }\n\n"
               "            var zygiskStealthChecked by rememberSaveable { mutableStateOf(false) }\n"
               "            var zygiskStealthLoading by remember { mutableStateOf(true) }\n"
+              "            var zygiskRunning by remember { mutableStateOf(false) }\n"
               "            LaunchedEffect(Unit) {\n"
-              "                val initChecked = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {\n"
-              "                    runCatching { Natives.isZygiskStealthEnabled() }.getOrDefault(false) ||\n"
-              "                    com.topjohnwu.superuser.Shell.cmd(\n"
-              "                        \"[ -f /data/adb/ksu/.zygisk_stealth ] || ([ -d /data/adb/modules/ambatukam_zygisk ] && [ ! -f /data/adb/modules/ambatukam_zygisk/disable ])\"\n"
+              "                val (initChecked, isRunning) = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {\n"
+              "                    val c = runCatching { Natives.isZygiskStealthEnabled() }.getOrDefault(false) ||\n"
+              "                        com.topjohnwu.superuser.Shell.cmd(\n"
+              "                            \"[ -f /data/adb/ksu/.zygisk_stealth ] || ([ -d /data/adb/modules/ambatukam_zygisk ] && [ ! -f /data/adb/modules/ambatukam_zygisk/disable ])\"\n"
+              "                        ).exec().isSuccess\n"
+              "                    val r = com.topjohnwu.superuser.Shell.cmd(\n"
+              "                        \"pidof zygiskd64 >/dev/null 2>&1 || pidof zygiskd32 >/dev/null 2>&1 || pgrep -f 'zygiskd|zygisk-ptrace' >/dev/null 2>&1\"\n"
               "                    ).exec().isSuccess\n"
+              "                    c to r\n"
               "                }\n"
               "                zygiskStealthChecked = initChecked\n"
+              "                zygiskRunning = isRunning\n"
               "                zygiskStealthLoading = false\n"
+              "            }\n"
+              "            val zygiskSummaryText = if (zygiskStealthLoading) {\n"
+              "                stringResource(R.string.loading)\n"
+              "            } else if (zygiskStealthChecked) {\n"
+              "                val st = stringResource(if (zygiskRunning) R.string.zygisk_builtin_status_active else R.string.zygisk_builtin_status_pending)\n"
+              "                stringResource(R.string.zygisk_builtin_summary) + \" (\" + st + \")\"\n"
+              "            } else {\n"
+              "                stringResource(R.string.zygisk_builtin_summary)\n"
               "            }\n"
               "            SwitchItem(\n"
               "                icon = Icons.Filled.Security,\n"
               "                title = stringResource(R.string.zygisk_builtin_title),\n"
-              "                summary = if (zygiskStealthLoading) {\n"
-              "                    stringResource(R.string.loading)\n"
-              "                } else {\n"
-              "                    stringResource(R.string.zygisk_builtin_summary)\n"
-              "                },\n"
+              "                summary = zygiskSummaryText,\n"
               "                checked = zygiskStealthChecked,\n"
               "                enabled = !zygiskStealthLoading,\n"
               "                modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(8.dp)),\n"
@@ -395,9 +441,13 @@ jobs:
               "                                tmpZip.outputStream().use { out -> inp.copyTo(out) }\n"
               "                            }\n"
               "                            val res = com.topjohnwu.superuser.Shell.cmd(\n"
+              "                                \"for m in neozygisk zygisksu rezygisk; do [ -d /data/adb/modules/\\$m ] && touch /data/adb/modules/\\$m/disable; done; \" +\n"
               "                                \"rm -rf /data/adb/modules/ambatukam_zygisk && \" +\n"
               "                                \"mkdir -p /data/adb/modules/ambatukam_zygisk && \" +\n"
               "                                \"unzip -o '\" + tmpZip.absolutePath + \"' -d /data/adb/modules/ambatukam_zygisk && \" +\n"
+              "                                \"if [ ! -f /data/adb/modules/ambatukam_zygisk/module.prop ]; then sub=$(find /data/adb/modules/ambatukam_zygisk -mindepth 2 -maxdepth 2 -name module.prop | head -n 1); [ -n \\\"\\$sub\\\" ] && mv \\\"\\${sub%/*}\\\"/* /data/adb/modules/ambatukam_zygisk/ 2>/dev/null || true; fi; \" +\n"
+              "                                \"chmod -R 0755 /data/adb/modules/ambatukam_zygisk && \" +\n"
+              "                                \"chcon -R u:object_r:system_lib_file:s0 /data/adb/modules/ambatukam_zygisk/lib /data/adb/modules/ambatukam_zygisk/lib64 2>/dev/null || true; \" +\n"
               "                                \"rm -f /data/adb/modules/ambatukam_zygisk/disable && \" +\n"
               "                                \"mkdir -p /data/adb/ksu && touch /data/adb/ksu/.zygisk_stealth\"\n"
               "                            ).exec()\n"
@@ -418,7 +468,11 @@ jobs:
               "                            ok = true\n"
               "                        }\n"
               "                    }\n"
+              "                    val nowRunning = com.topjohnwu.superuser.Shell.cmd(\n"
+              "                        \"pidof zygiskd64 >/dev/null 2>&1 || pidof zygiskd32 >/dev/null 2>&1 || pgrep -f 'zygiskd|zygisk-ptrace' >/dev/null 2>&1\"\n"
+              "                    ).exec().isSuccess\n"
               "                    kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Main) {\n"
+              "                        zygiskRunning = nowRunning\n"
               "                        if (ok) {\n"
               "                            zygiskStealthChecked = checked\n"
               "                            val msg = if (checked) {\n"

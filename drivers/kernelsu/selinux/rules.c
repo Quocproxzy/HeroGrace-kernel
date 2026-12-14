@@ -200,6 +200,8 @@ static int apply_kernelsu_rules_fn(void *ptr)
 
     // Baseline rules for Zygisk stealth injection on 3.18.140
     ksu_allow(db, "zygote", "zygote", "process", "execmem");
+    ksu_allow(db, "zygote", "zygote", "process", "ptrace");
+    ksu_allow(db, "zygote", "zygote", "process", "fork");
     ksu_allow(db, "zygote", "appdomain", "process", "ptrace");
     ksu_allow(db, "zygote", "appdomain", "process", "sigchld");
     ksu_allow(db, "zygote", "appdomain", "process", "transition");
