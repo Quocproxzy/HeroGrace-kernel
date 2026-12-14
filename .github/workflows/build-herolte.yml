@@ -189,6 +189,78 @@ jobs:
           cp -f "$GITHUB_WORKSPACE/.github/assets/strings_vi.xml" app/src/main/res/values-vi/strings.xml
           rm -f app/src/main/res/mipmap-anydpi/ic_launcher.xml
 
+          python3 - << 'PYEOF'
+          from pathlib import Path
+          import xml.sax.saxutils as saxutils
+
+          default_pair = (
+              "Built-in Zygisk (SUSFS Stealth)",
+              "Enable embedded NeoZygisk with kernel-level anonymous VMA hiding (reboot required)",
+          )
+          translations = {
+              "values": default_pair,
+              "values-vi": (
+                  "Zygisk tích hợp (Ẩn danh SUSFS)",
+                  "Bật NeoZygisk nhúng sẵn kèm ẩn vùng nhớ vô danh tầng nhân (cần khởi động lại)",
+              ),
+              "values-zh-rCN": (
+                  "内置 Zygisk（SUSFS 隐身）",
+                  "启用内置 NeoZygisk 及内核级匿名内存隐藏（需重启生效）",
+              ),
+              "values-zh-rTW": (
+                  "內建 Zygisk（SUSFS 隱身）",
+                  "啟用內建 NeoZygisk 與核心級匿名記憶體隱藏（需重新開機）",
+              ),
+              "values-ru": (
+                  "Встроенный Zygisk (SUSFS Stealth)",
+                  "Включить встроенный NeoZygisk со скрытием анонимной памяти на уровне ядра (нужна перезагрузка)",
+              ),
+              "values-in": (
+                  "Zygisk Bawaan (SUSFS Stealth)",
+                  "Aktifkan NeoZygisk tertanam dengan penyembunyian VMA anonim tingkat kernel (perlu mulai ulang)",
+              ),
+              "values-es": (
+                  "Zygisk integrado (SUSFS Stealth)",
+                  "Activar NeoZygisk integrado con ocultación de VMA anónima a nivel de kernel (requiere reinicio)",
+              ),
+              "values-pt-rBR": (
+                  "Zygisk integrado (SUSFS Stealth)",
+                  "Ativar NeoZygisk integrado com ocultação de VMA anônima no kernel (requer reinicialização)",
+              ),
+              "values-ja": (
+                  "内蔵 Zygisk（SUSFS ステルス）",
+                  "カーネルレベルの匿名 VMA 隠蔽を備えた内蔵 NeoZygisk を有効化（再起動が必要）",
+              ),
+              "values-ko": (
+                  "내장 Zygisk (SUSFS 스텔스)",
+                  "커널 수준 익명 VMA 숨김이 포함된 내장 NeoZygisk 활성화(재부팅 필요)",
+              ),
+              "values-tr": (
+                  "Yerleşik Zygisk (SUSFS Gizlilik)",
+                  "Çekirdek düzeyinde anonim VMA gizlemeli gömülü NeoZygisk'i etkinleştir (yeniden başlatma gerekir)",
+              ),
+              "values-ar": (
+                  "Zygisk المدمج (تخفي SUSFS)",
+                  "تفعيل NeoZygisk المدمج مع إخفاء الذاكرة المجهولة على مستوى النواة (يتطلب إعادة التشغيل)",
+              ),
+          }
+
+          for vdir in sorted(Path("app/src/main/res").glob("values*")):
+              sfile = vdir / "strings.xml"
+              if not sfile.is_file():
+                  continue
+              txt = sfile.read_text(encoding="utf-8")
+              title, summary = translations.get(vdir.name, default_pair)
+              add = ""
+              if 'name="zygisk_builtin_title"' not in txt:
+                  add += f'    <string name="zygisk_builtin_title">{saxutils.escape(title)}</string>\n'
+              if 'name="zygisk_builtin_summary"' not in txt:
+                  add += f'    <string name="zygisk_builtin_summary">{saxutils.escape(summary)}</string>\n'
+              if add and "</resources>" in txt:
+                  sfile.write_text(txt.replace("</resources>", add + "</resources>", 1), encoding="utf-8")
+                  print("Localized zygisk_builtin in", vdir.name)
+          PYEOF
+
           mkdir -p app/src/main/assets
           python3 - << 'PYEOF'
           import json, urllib.request, zipfile
@@ -285,11 +357,11 @@ jobs:
               "            }\n"
               "            SwitchItem(\n"
               "                icon = Icons.Filled.Security,\n"
-              "                title = \"Zygisk tích hợp (Ẩn danh tầng nhân SUSFS)\",\n"
+              "                title = stringResource(R.string.zygisk_builtin_title),\n"
               "                summary = if (zygiskStealthLoading) {\n"
-              "                    \"Đang xử lý cấu hình Zygisk...\"\n"
+              "                    stringResource(R.string.loading)\n"
               "                } else {\n"
-              "                    \"Bật NeoZygisk tích hợp kèm ẩn VMA thực thi cho ứng dụng (khởi động lại để nạp/rút zygote)\"\n"
+              "                    stringResource(R.string.zygisk_builtin_summary)\n"
               "                },\n"
               "                checked = zygiskStealthChecked,\n"
               "                enabled = !zygiskStealthLoading,\n"
