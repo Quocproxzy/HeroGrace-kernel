@@ -2,6 +2,7 @@
 #include <linux/susfs_def.h>
 #endif
 #include <linux/mm.h>
+#include <linux/cred.h>
 #include <linux/vmacache.h>
 #include <linux/hugetlb.h>
 #include <linux/huge_mm.h>

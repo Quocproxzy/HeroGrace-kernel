@@ -2,6 +2,7 @@
 /* SUSFS v1.5.5 control ABI, adapted to KernelSU Next 3.4.0 / Cronos 3.18. */
 #include <linux/cred.h>
 #include <linux/errno.h>
+#include <linux/init.h>
 #include <linux/namei.h>
 #include <linux/mutex.h>
 #include <linux/susfs.h>

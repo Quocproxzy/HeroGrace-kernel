@@ -1,3 +1,4 @@
+#include "security.h"
 #include "ss/avtab.h"
 #include "ss/constraint.h"
 #include "ss/ebitmap.h"
@@ -450,11 +451,13 @@ static bool add_xperm_rule(struct policydb *db, const char *s, const char *t,
     struct type_datum *src = NULL, *tgt = NULL;
     struct class_datum *cls = NULL;
 
+#ifdef POLICYDB_VERSION_XPERMS_IOCTL
     if (db->policyvers < POLICYDB_VERSION_XPERMS_IOCTL) {
         pr_info("sepol: xperm unsupported on policyvers %u, skipping\n",
                 db->policyvers);
         return true;
     }
+#endif
 
     if (s) {
         src = symtab_search(&db->p_types, s);
