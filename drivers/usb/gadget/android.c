@@ -23,6 +23,7 @@
 #include <linux/kernel.h>
 #include <linux/utsname.h>
 #include <linux/platform_device.h>
+#include <linux/reboot.h>
 
 #include <linux/usb/ch9.h>
 #include <linux/usb/composite.h>
@@ -2072,6 +2073,30 @@ static int android_create_device(struct android_dev *dev)
 }
 
 
+static int android_reboot_notifier(struct notifier_block *nb,
+				   unsigned long action, void *data)
+{
+	struct android_dev *dev = _android_dev;
+
+	switch (action) {
+	case SYS_RESTART:
+	case SYS_HALT:
+	case SYS_POWER_OFF:
+		if (dev && dev->enabled && dev->cdev && dev->cdev->gadget) {
+			usb_gadget_disconnect(dev->cdev->gadget);
+			mdelay(50);
+		}
+		break;
+	default:
+		break;
+	}
+	return NOTIFY_DONE;
+}
+
+static struct notifier_block android_reboot_nb = {
+	.notifier_call = android_reboot_notifier,
+};
+
 static int __init init(void)
 {
 	struct android_dev *dev;
@@ -2123,6 +2148,8 @@ static int __init init(void)
 	composite_setup_func = android_usb_driver.gadget_driver.setup;
 	android_usb_driver.gadget_driver.setup = android_setup;
 
+	register_reboot_notifier(&android_reboot_nb);
+
 	return 0;
 
 err_create:
@@ -2135,6 +2162,7 @@ late_initcall(init);
 
 static void __exit cleanup(void)
 {
+	unregister_reboot_notifier(&android_reboot_nb);
 	usb_composite_unregister(&android_usb_driver);
 	class_destroy(android_class);
 	kfree(_android_dev);
