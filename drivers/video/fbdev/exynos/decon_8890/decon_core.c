@@ -1595,6 +1595,10 @@ static int decon_blank(int blank_mode, struct fb_info *info)
 		break;
 	case FB_BLANK_UNBLANK:
 		DISP_SS_EVENT_LOG(DISP_EVT_UNBLANK, &decon->sd, ktime_set(0, 0));
+		if (decon->ignore_vsync) {
+			decon->ignore_vsync = false;
+			decon->vsync_backup = false;
+		}
 		ret = decon_enable(decon);
 		#ifdef CONFIG_POWERSUSPEND
 				set_power_suspend_state_panel_hook(POWER_SUSPEND_INACTIVE);
@@ -4293,30 +4297,46 @@ static int decon_ioctl(struct fb_info *info, unsigned int cmd,
 		switch (pwr_mode) {
 			case DECON_POWER_MODE_OFF:
 			case DECON_POWER_MODE_DOZE:
-			case DECON_POWER_MODE_DOZE_SUSPEND:
+			case DECON_POWER_MODE_DOZE_SUSPEND: {
+				struct fb_info *fbinfo = decon->win[decon->dt.dft_win]->fbinfo;
 				decon_info("%s POWER_MODE_OFF/DOZE(%d)\n", __func__, pwr_mode);
 				if (decon->ignore_vsync) {
 					decon->ignore_vsync = false;
 					decon->vsync_backup = false;
 				}
-				ret = decon_disable(decon);
+				if (fbinfo) {
+					console_lock();
+					ret = fb_blank(fbinfo, FB_BLANK_POWERDOWN);
+					console_unlock();
+				} else {
+					ret = decon_disable(decon);
+				}
 				if (ret) {
-					decon_err("ERR:%s:failed to decon_disable():%d\n", __func__, ret);
+					decon_err("ERR:%s:failed to powerdown(%d):%d\n", __func__, pwr_mode, ret);
 					ret = 0;
 				}
 				break;
-			case DECON_POWER_MODE_NORMAL:
+			}
+			case DECON_POWER_MODE_NORMAL: {
+				struct fb_info *fbinfo = decon->win[decon->dt.dft_win]->fbinfo;
 				decon_info("%s POWER_MODE_NORMAL\n", __func__);
 				if (decon->vsync_backup) {
 					decon->ignore_vsync = false;
 					decon->vsync_backup = false;
 				}
-				ret = decon_enable(decon);
+				if (fbinfo) {
+					console_lock();
+					ret = fb_blank(fbinfo, FB_BLANK_UNBLANK);
+					console_unlock();
+				} else {
+					ret = decon_enable(decon);
+				}
 				if (ret) {
-					decon_err("ERR:%s:failed to decon_enable():%d\n", __func__, ret);
+					decon_err("ERR:%s:failed to powerup:%d\n", __func__, ret);
 					ret = 0;
 				}
 				break;
+			}
 		}
 		break;
 #endif
