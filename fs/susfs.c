@@ -23,6 +23,7 @@
 #include "mount.h"
 
 static DEFINE_MUTEX(susfs_mutex);
+bool susfs_zygisk_stealth_enabled __read_mostly = false;
 
 extern bool susfs_is_current_ksu_domain(void);
 #ifdef CONFIG_KSU_SUSFS_SUS_MOUNT

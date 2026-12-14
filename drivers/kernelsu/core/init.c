@@ -28,6 +28,9 @@
 #include "feature/adb_root.h"
 
 extern void __init ksu_lsm_hook_init(void);
+#ifdef CONFIG_KSU_SUSFS
+extern void __init ksu_susfs_feature_init(void);
+#endif
 extern int ksu_handle_execveat_sucompat(int *fd, struct filename **filename_ptr,
 					void *argv, void *envp, int *flags);
 
@@ -146,6 +149,9 @@ int __init kernelsu_init(void)
 	ksu_adb_root_init();
 
 	ksu_shell_su_adb_only_init();
+#ifdef CONFIG_KSU_SUSFS
+	ksu_susfs_feature_init();
+#endif
 
 	ksu_feature_apply_forced();
 

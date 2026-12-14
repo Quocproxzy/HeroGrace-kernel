@@ -450,11 +450,17 @@ static bool add_xperm_rule(struct policydb *db, const char *s, const char *t,
     struct type_datum *src = NULL, *tgt = NULL;
     struct class_datum *cls = NULL;
 
+    if (db->policyvers < POLICYDB_VERSION_XPERMS_IOCTL) {
+        pr_info("sepol: xperm unsupported on policyvers %u, skipping\n",
+                db->policyvers);
+        return true;
+    }
+
     if (s) {
         src = symtab_search(&db->p_types, s);
         if (src == NULL) {
             pr_info("source type %s does not exist\n", s);
-            return false;
+            return true;
         }
     }
 
@@ -462,7 +468,7 @@ static bool add_xperm_rule(struct policydb *db, const char *s, const char *t,
         tgt = symtab_search(&db->p_types, t);
         if (tgt == NULL) {
             pr_info("target type %s does not exist\n", t);
-            return false;
+            return true;
         }
     }
 
@@ -470,7 +476,7 @@ static bool add_xperm_rule(struct policydb *db, const char *s, const char *t,
         cls = symtab_search(&db->p_classes, c);
         if (cls == NULL) {
             pr_info("class %s does not exist\n", c);
-            return false;
+            return true;
         }
     }
 

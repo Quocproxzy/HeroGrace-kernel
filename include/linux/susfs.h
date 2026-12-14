@@ -15,6 +15,7 @@
 #include <linux/stat.h>
 
 #define SUSFS_VERSION "v1.5.5"
+extern bool susfs_zygisk_stealth_enabled;
 #if LINUX_VERSION_CODE < KERNEL_VERSION(5,0,0)
 #define SUSFS_VARIANT "NON-GKI"
 #else

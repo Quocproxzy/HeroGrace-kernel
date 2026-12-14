@@ -187,6 +187,24 @@ jobs:
           sed -i 's/>KernelSU-Next</>Ambatukam-Next</g' app/src/main/res/values*/strings.xml
           rm -f app/src/main/res/mipmap-anydpi/ic_launcher.xml
 
+          mkdir -p app/src/main/assets
+          python3 - << 'PYEOF'
+          import json, urllib.request, zipfile
+          req = urllib.request.Request(
+              "https://api.github.com/repos/JingMatrix/NeoZygisk/releases/latest",
+              headers={"User-Agent": "HeroGrace-CI"}
+          )
+          with urllib.request.urlopen(req, timeout=30) as r:
+              rel = json.loads(r.read().decode())
+          assets = [a for a in rel.get("assets", []) if a["name"].endswith(".zip")]
+          assert assets, f"No zip asset found in NeoZygisk release: {rel.get('tag_name')}"
+          url = assets[0]["browser_download_url"]
+          print("Downloading NeoZygisk:", assets[0]["name"], url)
+          urllib.request.urlretrieve(url, "app/src/main/assets/zygisk_builtin.zip")
+          with zipfile.ZipFile("app/src/main/assets/zygisk_builtin.zip", "r") as zf:
+              assert zf.testzip() is None, "Corrupt zygisk_builtin.zip"
+          PYEOF
+
           python3 - << 'PYEOF'
           from pathlib import Path
 
@@ -239,8 +257,117 @@ jobs:
           )
           assert old_set_3 in settings, "Settings.kt ListItem not found"
           settings = settings.replace(old_set_3, "", 1)
+
+          old_umount_sw = (
+              "                if (Natives.setDefaultUmountModules(it)) {\n"
+              "                    umountChecked = it\n"
+              "                }\n"
+              "            }"
+          )
+          zygisk_sw = (
+              "                if (Natives.setDefaultUmountModules(it)) {\n"
+              "                    umountChecked = it\n"
+              "                }\n"
+              "            }\n\n"
+              "            var zygiskStealthChecked by rememberSaveable {\n"
+              "                mutableStateOf(\n"
+              "                    runCatching { Natives.isZygiskStealthEnabled() }.getOrDefault(false) ||\n"
+              "                    com.topjohnwu.superuser.Shell.cmd(\"[ -d /data/adb/modules/ambatukam_zygisk ] && [ ! -f /data/adb/modules/ambatukam_zygisk/disable ]\").exec().isSuccess\n"
+              "                )\n"
+              "            }\n"
+              "            SwitchItem(\n"
+              "                icon = Icons.Filled.Security,\n"
+              "                title = \"Zygisk Tích Hợp (SUSFS Stealth)\",\n"
+              "                summary = \"Bật NeoZygisk tích hợp kèm ẩn VMA thực thi cho app (khởi động lại để nạp/rút zygote)\",\n"
+              "                checked = zygiskStealthChecked,\n"
+              "                modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(8.dp)),\n"
+              "                colors = ListItemDefaults.colors(containerColor = Color.Transparent)\n"
+              "            ) { checked ->\n"
+              "                if (checked) {\n"
+              "                    val tmpZip = java.io.File(context.cacheDir, \"zygisk_builtin.zip\")\n"
+              "                    context.assets.open(\"zygisk_builtin.zip\").use { inp ->\n"
+              "                        tmpZip.outputStream().use { out -> inp.copyTo(out) }\n"
+              "                    }\n"
+              "                    val res = com.topjohnwu.superuser.Shell.cmd(\n"
+              "                        \"rm -rf /data/adb/modules/ambatukam_zygisk && \" +\n"
+              "                        \"mkdir -p /data/adb/modules/ambatukam_zygisk && \" +\n"
+              "                        \"unzip -o '\" + tmpZip.absolutePath + \"' -d /data/adb/modules/ambatukam_zygisk && \" +\n"
+              "                        \"rm -f /data/adb/modules/ambatukam_zygisk/disable && \" +\n"
+              "                        \"mkdir -p /data/adb/ksu && touch /data/adb/ksu/.zygisk_stealth\"\n"
+              "                    ).exec()\n"
+              "                    tmpZip.delete()\n"
+              "                    if (res.isSuccess) {\n"
+              "                        Natives.setZygiskStealthEnabled(true)\n"
+              "                        execKsud(\"feature save\", true)\n"
+              "                        zygiskStealthChecked = true\n"
+              "                        Toast.makeText(context, \"Đã bật Zygisk Stealth — khởi động lại để nạp vào zygote\", Toast.LENGTH_SHORT).show()\n"
+              "                    }\n"
+              "                } else {\n"
+              "                    com.topjohnwu.superuser.Shell.cmd(\n"
+              "                        \"touch /data/adb/modules/ambatukam_zygisk/disable 2>/dev/null; rm -f /data/adb/ksu/.zygisk_stealth\"\n"
+              "                    ).exec()\n"
+              "                    Natives.setZygiskStealthEnabled(false)\n"
+              "                    execKsud(\"feature save\", true)\n"
+              "                    zygiskStealthChecked = false\n"
+              "                    Toast.makeText(context, \"Đã tắt ẩn VMA — khởi động lại để rút Zygisk khỏi zygote\", Toast.LENGTH_SHORT).show()\n"
+              "                }\n"
+              "            }"
+          )
+          assert old_umount_sw in settings, "Settings.kt umount switch not found"
+          settings = settings.replace(old_umount_sw, zygisk_sw, 1)
           settings_p.write_text(settings)
-          print("Patched Home.kt (Built-in) and removed SUSFS from Settings.kt")
+
+          natives_p = Path("app/src/main/java/com/ambatukam/manager/Natives.kt")
+          natives = natives_p.read_text()
+          old_nat = "    external fun setAvcSpoofEnabled(enabled: Boolean): Boolean"
+          new_nat = old_nat + "\n\n    external fun isZygiskStealthEnabled(): Boolean\n    external fun setZygiskStealthEnabled(enabled: Boolean): Boolean"
+          assert old_nat in natives, "Natives.kt anchor not found"
+          natives_p.write_text(natives.replace(old_nat, new_nat, 1))
+
+          ksu_h_p = Path("app/src/main/cpp/ksu.h")
+          ksu_h = ksu_h_p.read_text()
+          old_kh = "bool set_adb_root_enabled(bool enabled);"
+          new_kh = old_kh + "\nbool is_zygisk_stealth_enabled();\nbool set_zygisk_stealth_enabled(bool enabled);"
+          assert old_kh in ksu_h, "ksu.h anchor not found"
+          ksu_h_p.write_text(ksu_h.replace(old_kh, new_kh, 1))
+
+          ksu_cc_p = Path("app/src/main/cpp/ksu.cc")
+          ksu_cc = ksu_cc_p.read_text()
+          old_kc = "bool set_adb_root_enabled(bool enabled) {"
+          new_kc = (
+              "#ifndef KSU_FEATURE_ZYGISK_STEALTH\n"
+              "#define KSU_FEATURE_ZYGISK_STEALTH 7\n"
+              "#endif\n"
+              "bool set_zygisk_stealth_enabled(bool enabled) {\n"
+              "    return set_feature(KSU_FEATURE_ZYGISK_STEALTH, enabled ? 1 : 0);\n"
+              "}\n"
+              "bool is_zygisk_stealth_enabled() {\n"
+              "    uint64_t value = 0;\n"
+              "    bool supported = false;\n"
+              "    if (!get_feature(KSU_FEATURE_ZYGISK_STEALTH, &value, &supported) || !supported) return false;\n"
+              "    return value != 0;\n"
+              "}\n\n" + old_kc
+          )
+          assert old_kc in ksu_cc, "ksu.cc anchor not found"
+          ksu_cc_p.write_text(ksu_cc.replace(old_kc, new_kc, 1))
+
+          jni_p = Path("app/src/main/cpp/jni.cc")
+          jni = jni_p.read_text()
+          old_jni = "extern \"C\"\nJNIEXPORT jboolean JNICALL\nJava_com_ambatukam_manager_Natives_setAdbRootEnabled(JNIEnv *env, jobject thiz, jboolean enabled) {"
+          new_jni = (
+              "extern \"C\"\nJNIEXPORT jboolean JNICALL\n"
+              "Java_com_ambatukam_manager_Natives_isZygiskStealthEnabled(JNIEnv *env, jobject thiz) {\n"
+              "    return is_zygisk_stealth_enabled();\n"
+              "}\n"
+              "extern \"C\"\nJNIEXPORT jboolean JNICALL\n"
+              "Java_com_ambatukam_manager_Natives_setZygiskStealthEnabled(JNIEnv *env, jobject thiz, jboolean enabled) {\n"
+              "    return set_zygisk_stealth_enabled(enabled);\n"
+              "}\n\n" + old_jni
+          )
+          assert old_jni in jni, "jni.cc anchor not found"
+          jni_p.write_text(jni.replace(old_jni, new_jni, 1))
+
+          print("Patched Home.kt, Settings.kt, Natives.kt, ksu.h/cc, jni.cc with Zygisk Stealth")
           PYEOF
 
           python3 - << 'PYEOF'

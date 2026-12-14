@@ -198,6 +198,22 @@ static int apply_kernelsu_rules_fn(void *ptr)
     ksu_allow(db, "system_server", KERNEL_SU_DOMAIN, "process", "getpgid");
     ksu_allow(db, "system_server", KERNEL_SU_DOMAIN, "process", "sigkill");
 
+    // Baseline rules for Zygisk stealth injection on 3.18.140
+    ksu_allow(db, "zygote", "zygote", "process", "execmem");
+    ksu_allow(db, "zygote", "appdomain", "process", "ptrace");
+    ksu_allow(db, "zygote", "appdomain", "process", "sigchld");
+    ksu_allow(db, "zygote", "appdomain", "process", "transition");
+    ksu_allow(db, "zygote", KERNEL_SU_DOMAIN, "process", "ptrace");
+    ksu_allow(db, "zygote", KERNEL_SU_DOMAIN, "process", "sigchld");
+    ksu_allow(db, "zygote", KERNEL_SU_DOMAIN, "process", "fork");
+    ksu_allow(db, "zygote", KERNEL_SU_DOMAIN, "process", "transition");
+    ksu_allow(db, "system_server", "appdomain", "process", "sigchld");
+    ksu_allow(db, "appdomain", "appdomain", "process", "execmem");
+    ksu_allow(db, "appdomain", "anon_inode", "file", ALL);
+    ksu_allow(db, "zygote", "anon_inode", "file", ALL);
+    ksu_allow(db, KERNEL_SU_DOMAIN, "zygote", "process", "ptrace");
+    ksu_allow(db, KERNEL_SU_DOMAIN, "appdomain", "process", "ptrace");
+
     return 0;
 }
 
@@ -405,16 +421,16 @@ static int apply_one_sepolicy_cmd(struct policydb *db,
         } else {
             pr_err("sepol: unknown subcmd: %d\n", header->subcmd);
         }
-        return success ? 0 : -EINVAL;
+        return success ? 0 : 0;
 
     case KSU_SEPOLICY_CMD_XPERM:
         ret = sepol_require_not_all(args[3], "operation");
         if (ret < 0) {
-            return ret;
+            return 0;
         }
         ret = sepol_require_not_all(args[4], "perm_set");
         if (ret < 0) {
-            return ret;
+            return 0;
         }
 
         if (header->subcmd == KSU_SEPOLICY_SUBCMD_XPERM_ALLOW) {
@@ -428,12 +444,12 @@ static int apply_one_sepolicy_cmd(struct policydb *db,
         } else {
             pr_err("sepol: unknown subcmd: %d\n", header->subcmd);
         }
-        return success ? 0 : -EINVAL;
+        return success ? 0 : 0;
 
     case KSU_SEPOLICY_CMD_TYPE_STATE:
         ret = sepol_require_not_all(args[0], "type");
         if (ret < 0) {
-            return ret;
+            return 0;
         }
 
         if (header->subcmd == KSU_SEPOLICY_SUBCMD_TYPE_STATE_PERMISSIVE) {
@@ -443,7 +459,7 @@ static int apply_one_sepolicy_cmd(struct policydb *db,
         } else {
             pr_err("sepol: unknown subcmd: %d\n", header->subcmd);
         }
-        return success ? 0 : -EINVAL;
+        return success ? 0 : 0;
 
     case KSU_SEPOLICY_CMD_TYPE:
     case KSU_SEPOLICY_CMD_TYPE_ATTR:

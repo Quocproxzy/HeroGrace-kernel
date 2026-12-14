@@ -7,6 +7,7 @@
 #include <linux/susfs.h>
 #include <linux/uaccess.h>
 #include "selinux/selinux.h"
+#include "policy/feature.h"
 
 bool susfs_is_current_ksu_domain(void)
 {
@@ -361,4 +362,32 @@ int ksu_susfs_reboot_supercall(unsigned int cmd, void __user *arg)
 	}
 	mutex_unlock(&susfs_control_mutex);
 	return error;
+}
+
+static int zygisk_stealth_feature_get(u64 *value)
+{
+	*value = READ_ONCE(susfs_zygisk_stealth_enabled) ? 1 : 0;
+	return 0;
+}
+
+static int zygisk_stealth_feature_set(u64 value)
+{
+	bool enable = value != 0;
+
+	WRITE_ONCE(susfs_zygisk_stealth_enabled, enable);
+	pr_info("susfs: zygisk_stealth set to %d\n", enable);
+	return 0;
+}
+
+static const struct ksu_feature_handler zygisk_stealth_handler = {
+	.feature_id = KSU_FEATURE_ZYGISK_STEALTH,
+	.name = "zygisk_stealth",
+	.get_handler = zygisk_stealth_feature_get,
+	.set_handler = zygisk_stealth_feature_set,
+};
+
+void __init ksu_susfs_feature_init(void)
+{
+	if (ksu_register_feature_handler(&zygisk_stealth_handler))
+		pr_err("susfs: failed to register zygisk_stealth feature handler\n");
 }

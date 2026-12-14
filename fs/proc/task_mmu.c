@@ -337,6 +337,15 @@ static int is_stack(struct proc_maps_private *priv,
 #ifdef CONFIG_KSU_SUSFS_SUS_KSTAT
 extern void susfs_sus_ino_for_show_map_vma(unsigned long ino, dev_t *dev, unsigned long *out_ino);
 #endif
+#ifdef CONFIG_KSU_SUSFS
+extern bool susfs_zygisk_stealth_enabled;
+static inline bool susfs_should_hide_vma(struct vm_area_struct *vma)
+{
+	return unlikely(READ_ONCE(susfs_zygisk_stealth_enabled)) &&
+		!vma->vm_file && (vma->vm_flags & VM_EXEC) &&
+		current_uid().val >= 10000;
+}
+#endif
 
 static void
 show_map_vma(struct seq_file *m, struct vm_area_struct *vma, int is_pid)
@@ -350,6 +359,11 @@ show_map_vma(struct seq_file *m, struct vm_area_struct *vma, int is_pid)
 	unsigned long start, end;
 	dev_t dev = 0;
 	const char *name = NULL;
+
+#ifdef CONFIG_KSU_SUSFS
+	if (susfs_should_hide_vma(vma))
+		return;
+#endif
 
 	if (file) {
 		struct inode *inode = file_inode(vma->vm_file);
@@ -711,6 +725,11 @@ static int show_smap(struct seq_file *m, void *v, int is_pid)
 		.mm = vma->vm_mm,
 		.private = &mss,
 	};
+
+#ifdef CONFIG_KSU_SUSFS
+	if (susfs_should_hide_vma(vma))
+		return 0;
+#endif
 
 	memset(&mss, 0, sizeof mss);
 	mss.vma = vma;
