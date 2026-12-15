@@ -255,6 +255,7 @@ jobs:
               "bin/zygiskd64": (obj / "zygiskd/arm64-v8a/zygiskd").read_bytes(),
               "bin/zygiskd32": (obj / "zygiskd/armeabi-v7a/zygiskd").read_bytes(),
               "bin/zygisk-ptrace64": (obj / "loader/arm64-v8a/stripped/libzygisk_ptrace.so").read_bytes(),
+              "bin/zygisk-ptrace32": (obj / "loader/armeabi-v7a/stripped/libzygisk_ptrace.so").read_bytes(),
               "lib64/libzygisk.so": (obj / "loader/arm64-v8a/stripped/libzygisk.so").read_bytes(),
               "lib/libzygisk.so": (obj / "loader/armeabi-v7a/stripped/libzygisk.so").read_bytes(),
           }
