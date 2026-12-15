@@ -13,6 +13,7 @@
 #include <linux/slab.h>
 #include <linux/pm_qos.h>
 #include <linux/sched.h>
+#include <linux/irq_work.h>
 
 #include <soc/samsung/exynos-cpu_hotplug.h>
 
