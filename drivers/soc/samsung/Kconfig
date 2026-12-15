@@ -39,6 +39,7 @@ config EXYNOS_CONTENT_PATH_PROTECTION
 
 config EXYNOS_HOTPLUG_GOVERNOR
 	bool "Enable Exynos dynamic hotplug governor"
+	select IRQ_WORK
 
 config SCHED_HP_EVENT
 	bool "Gathers scheduler events to decide hotplug in/out"
