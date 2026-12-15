@@ -52,7 +52,6 @@ config ION_EXYNOS
 config ION_EXYNOS_STAT_LOG
 	bool "Gathering stats for Exynos ION"
 	default y
-	select TRACING
 	depends on ION_EXYNOS
 	help
 	  Say Y if you need to see some stats info via debugfs
