@@ -261,6 +261,12 @@ jobs:
               "values-ar-rSA": ar_pair,
           }
 
+          def android_xml_escape(text: str) -> str:
+              text = text.replace("\\", "\\\\")
+              text = saxutils.escape(text)
+              text = text.replace("'", "\\'").replace('"', '\\"')
+              return text
+
           for vdir in sorted(Path("app/src/main/res").glob("values*")):
               sfile = vdir / "strings.xml"
               if not sfile.is_file():
@@ -272,13 +278,13 @@ jobs:
               st_pending = "Cần khởi động lại / Chưa nạp" if is_vi else "Reboot required / Not loaded"
               add = ""
               if 'name="zygisk_builtin_title"' not in txt:
-                  add += f'    <string name="zygisk_builtin_title">{saxutils.escape(title)}</string>\n'
+                  add += f'    <string name="zygisk_builtin_title">{android_xml_escape(title)}</string>\n'
               if 'name="zygisk_builtin_summary"' not in txt:
-                  add += f'    <string name="zygisk_builtin_summary">{saxutils.escape(summary)}</string>\n'
+                  add += f'    <string name="zygisk_builtin_summary">{android_xml_escape(summary)}</string>\n'
               if 'name="zygisk_builtin_status_active"' not in txt:
-                  add += f'    <string name="zygisk_builtin_status_active">{saxutils.escape(st_active)}</string>\n'
+                  add += f'    <string name="zygisk_builtin_status_active">{android_xml_escape(st_active)}</string>\n'
               if 'name="zygisk_builtin_status_pending"' not in txt:
-                  add += f'    <string name="zygisk_builtin_status_pending">{saxutils.escape(st_pending)}</string>\n'
+                  add += f'    <string name="zygisk_builtin_status_pending">{android_xml_escape(st_pending)}</string>\n'
               if add and "</resources>" in txt:
                   sfile.write_text(txt.replace("</resources>", add + "</resources>", 1), encoding="utf-8")
                   print("Localized zygisk_builtin in", vdir.name)
