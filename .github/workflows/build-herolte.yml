@@ -209,6 +209,15 @@ jobs:
           assert old_wait in mon, "waitpid loop not found in monitor.c"
           mon = mon.replace(old_wait, new_wait, 1)
           mon_p.write_text(mon, encoding="utf-8")
+
+          # 4. Handle pending SIGCONT stop in wait_for_ptrace_syscall_stop on Linux 3.18
+          utils_p = Path("rezygisk_src/loader/src/ptracer/utils.c")
+          utils = utils_p.read_text(encoding="utf-8")
+          old_pstop = "if ((stop_sig == SIGSTOP || stop_sig == SIGTRAP) && stop_event == PTRACE_EVENT_STOP) {"
+          new_pstop = "if (((stop_sig == SIGSTOP || stop_sig == SIGTRAP) && stop_event == PTRACE_EVENT_STOP) || (stop_sig == SIGCONT && stop_event == 0)) {"
+          assert old_pstop in utils, "ptrace-stop check not found in utils.c"
+          utils = utils.replace(old_pstop, new_pstop, 1)
+          utils_p.write_text(utils, encoding="utf-8")
           PYEOF
 
           make -C rezygisk_src release NDK_PATH="$ANDROID_NDK_HOME" ARCHS="arm64-v8a armeabi-v7a" -j"$(nproc)"
@@ -239,6 +248,9 @@ jobs:
               "MODDIR=${0%/*}\n"
               "[ \"$ZYGISK_ENABLED\" ] && exit 0\n"
               "cd \"$MODDIR\" || exit 0\n"
+              "if [ \"$MODDIR\" != \"/data/adb/modules/rezygisk\" ] && [ ! -e /data/adb/modules/rezygisk ]; then\n"
+              "  ln -sf \"$MODDIR\" /data/adb/modules/rezygisk 2>/dev/null || true\n"
+              "fi\n"
               "TMP_PATH=/data/adb/rezygisk\n"
               "rm -rf \"$TMP_PATH\"\n"
               "mkdir -p \"$TMP_PATH\"\n"
