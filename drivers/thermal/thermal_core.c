@@ -33,6 +33,7 @@
 #include <linux/idr.h>
 #include <linux/thermal.h>
 #include <linux/reboot.h>
+#include <linux/cpu.h>
 #include <linux/string.h>
 #include <linux/of.h>
 #include <linux/suspend.h>
