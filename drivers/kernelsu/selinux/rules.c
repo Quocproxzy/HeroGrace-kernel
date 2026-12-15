@@ -198,17 +198,34 @@ static int apply_kernelsu_rules_fn(void *ptr)
     ksu_allow(db, "system_server", KERNEL_SU_DOMAIN, "process", "getpgid");
     ksu_allow(db, "system_server", KERNEL_SU_DOMAIN, "process", "sigkill");
 
-    // Baseline rules for Zygisk stealth injection on 3.18.140
+    // Baseline rules for Zygisk stealth injection on 3.18.140 (replaces sepolicy.rule)
+    ksu_type(db, "zygisk_file", "file_type");
+    ksu_typeattribute(db, "zygisk_file", "mlstrustedobject");
+    ksu_allow(db, "zygote", "zygisk_file", "sock_file", ALL);
+    ksu_allow(db, "zygote", "unlabeled", "file", ALL);
+    ksu_allow(db, "zygote", "zygote", "capability", "sys_chroot");
     ksu_allow(db, "zygote", "zygote", "process", "execmem");
     ksu_allow(db, "zygote", "zygote", "process", "ptrace");
     ksu_allow(db, "zygote", "zygote", "process", "fork");
     ksu_allow(db, "zygote", "appdomain", "process", "ptrace");
     ksu_allow(db, "zygote", "appdomain", "process", "sigchld");
     ksu_allow(db, "zygote", "appdomain", "process", "transition");
+    ksu_allow(db, "zygote", KERNEL_SU_DOMAIN, "dir", "search");
+    ksu_allow(db, "zygote", KERNEL_SU_DOMAIN, "lnk_file", "read");
+    ksu_allow(db, "zygote", KERNEL_SU_DOMAIN, "file", "read");
     ksu_allow(db, "zygote", KERNEL_SU_DOMAIN, "process", "ptrace");
     ksu_allow(db, "zygote", KERNEL_SU_DOMAIN, "process", "sigchld");
     ksu_allow(db, "zygote", KERNEL_SU_DOMAIN, "process", "fork");
     ksu_allow(db, "zygote", KERNEL_SU_DOMAIN, "process", "transition");
+    ksu_allow(db, "zygote", "adb_data_file", "file", ALL);
+    ksu_allow(db, "zygote", "proc", "file", "read");
+    ksu_allow(db, "zygote", "proc", "file", "open");
+    ksu_allow(db, "zygote", "nsfs", "file", "read");
+    ksu_allow(db, "zygote", "nsfs", "file", "open");
+    ksu_allow(db, "zygote", "tmpfs", "file", ALL);
+    ksu_allow(db, "zygote", "appdomain_tmpfs", "file", ALL);
+    ksu_allow(db, "zygote", "system_lib_file", "file", "execmod");
+    ksu_allow(db, "system_server", "system_server", "process", "execmem");
     ksu_allow(db, "system_server", "appdomain", "process", "sigchld");
     ksu_allow(db, "appdomain", "appdomain", "process", "execmem");
     ksu_allow(db, "appdomain", "anon_inode", "file", ALL);

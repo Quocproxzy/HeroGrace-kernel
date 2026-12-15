@@ -146,6 +146,135 @@ jobs:
       - name: Setup Gradle
         uses: gradle/actions/setup-gradle@v5
 
+      - name: Build stripped minimal ReZygisk (100% OSS)
+        env:
+          ANDROID_NDK_HOME: ${{ steps.setup-ndk.outputs.ndk-path }}
+        run: |
+          rm -rf rezygisk_src
+          git clone --recursive https://github.com/PerformanC/ReZygisk.git rezygisk_src
+          REZYGISK_SHA=$(git -C rezygisk_src rev-parse HEAD)
+          echo "Using PerformanC/ReZygisk commit: $REZYGISK_SHA"
+
+          python3 - << 'PYEOF'
+          from pathlib import Path
+
+          # 1. Disable userspace mount namespace switching/unmount in hook.c (handled by KSU/SUSFS)
+          hook_p = Path("rezygisk_src/loader/src/injector/hook.c")
+          hook = hook_p.read_text(encoding="utf-8")
+          old_mns = "static bool update_mnt_ns(enum mount_namespace_state mns_state, bool dry_run) {"
+          assert old_mns in hook, "update_mnt_ns not found in hook.c"
+          hook = hook.replace(
+              old_mns,
+              old_mns + "\n  (void)mns_state;\n  (void)dry_run;\n  return true;",
+              1,
+          )
+          hook_p.write_text(hook, encoding="utf-8")
+
+          # 2. Do not disable KernelSU kernel_umount in zygiskd/src/root_impl/kernelsu.c
+          ksu_p = Path("rezygisk_src/zygiskd/src/root_impl/kernelsu.c")
+          ksu = ksu_p.read_text(encoding="utf-8")
+          old_umount = "  if (ioctl(ksu_fd, KSU_IOCTL_SET_FEATURE, &cmd) == -1) {"
+          assert old_umount in ksu, "KSU_IOCTL_SET_FEATURE block not found in kernelsu.c"
+          ksu = ksu.replace(
+              "  /* INFO: Tell KernelSU to not umount, and let us handle it */\n"
+              "  if (ioctl(ksu_fd, KSU_IOCTL_SET_FEATURE, &cmd) == -1) {",
+              "  /* Stripped: keep KernelSU kernel_umount + SUSFS enabled */\n"
+              "  if (0 && ioctl(ksu_fd, KSU_IOCTL_SET_FEATURE, &cmd) == -1) {",
+              1,
+          )
+          ksu_p.write_text(ksu, encoding="utf-8")
+
+          # 3. Guard waitpid(WNOHANG) loop in monitor.c against 100% CPU spin on Exynos 8890
+          mon_p = Path("rezygisk_src/loader/src/ptracer/monitor.c")
+          mon = mon_p.read_text(encoding="utf-8")
+          old_wait = (
+              "    int pid;\n"
+              "    while ((pid = waitpid(-1, &sigchld_status, __WALL | WNOHANG)) != 0) {\n"
+              "      if (pid == -1) {\n"
+              "        if (tracing_state == STOPPED && errno == ECHILD) break;\n"
+              "        PLOGE(\"waitpid\");\n"
+              "      }"
+          )
+          new_wait = (
+              "    int pid;\n"
+              "    int wait_loops = 0;\n"
+              "    while (wait_loops++ < 256 && (pid = waitpid(-1, &sigchld_status, __WALL | WNOHANG)) != 0) {\n"
+              "      if (pid == -1) {\n"
+              "        if (errno == ECHILD) break;\n"
+              "        PLOGE(\"waitpid\");\n"
+              "        usleep(10000);\n"
+              "        break;\n"
+              "      }"
+          )
+          assert old_wait in mon, "waitpid loop not found in monitor.c"
+          mon = mon.replace(old_wait, new_wait, 1)
+          mon_p.write_text(mon, encoding="utf-8")
+          PYEOF
+
+          make -C rezygisk_src release NDK_PATH="$ANDROID_NDK_HOME" ARCHS="arm64-v8a armeabi-v7a" -j"$(nproc)"
+
+          STRIP_BIN="$ANDROID_NDK_HOME/toolchains/llvm/prebuilt/linux-x86_64/bin/llvm-strip"
+          "$STRIP_BIN" --strip-all rezygisk_src/build/obj/release/zygiskd/arm64-v8a/zygiskd
+          "$STRIP_BIN" --strip-all rezygisk_src/build/obj/release/zygiskd/armeabi-v7a/zygiskd
+
+          mkdir -p "$GITHUB_WORKSPACE/artifacts"
+          python3 - << 'PYEOF'
+          from pathlib import Path
+          import zipfile, time
+
+          out_zip = Path("artifacts/rezygisk-herolte-minimal.zip")
+          obj = Path("rezygisk_src/build/obj/release")
+
+          module_prop = (
+              "id=ambatukam_zygisk\n"
+              "name=Ambatukam Built-in Zygisk\n"
+              "version=v1.0-oss-minimal\n"
+              "versionCode=1\n"
+              "author=PerformanC/ReZygisk (HeroGrace stripped)\n"
+              "description=Minimal OSS ReZygisk without userspace unmount or sepolicy.rule\n"
+          )
+
+          post_fs_data = (
+              "#!/system/bin/sh\n"
+              "MODDIR=${0%/*}\n"
+              "[ \"$ZYGISK_ENABLED\" ] && exit 0\n"
+              "cd \"$MODDIR\" || exit 0\n"
+              "TMP_PATH=/data/adb/rezygisk\n"
+              "rm -rf \"$TMP_PATH\"\n"
+              "mkdir -p \"$TMP_PATH\"\n"
+              "chmod 555 \"$TMP_PATH\"\n"
+              "chcon u:object_r:system_file:s0 \"$TMP_PATH\" 2>/dev/null || true\n"
+              "chmod -R 0755 \"$MODDIR/bin\" \"$MODDIR/lib\" \"$MODDIR/lib64\" 2>/dev/null || true\n"
+              "chcon -R u:object_r:system_lib_file:s0 \"$MODDIR/lib\" \"$MODDIR/lib64\" 2>/dev/null || true\n"
+              "./bin/zygisk-ptrace64 monitor &\n"
+              "exit 0\n"
+          )
+
+          files_0755 = {
+              "post-fs-data.sh": post_fs_data.encode("utf-8"),
+              "bin/zygiskd64": (obj / "zygiskd/arm64-v8a/zygiskd").read_bytes(),
+              "bin/zygiskd32": (obj / "zygiskd/armeabi-v7a/zygiskd").read_bytes(),
+              "bin/zygisk-ptrace64": (obj / "loader/arm64-v8a/stripped/libzygisk_ptrace.so").read_bytes(),
+              "lib64/libzygisk.so": (obj / "loader/arm64-v8a/stripped/libzygisk.so").read_bytes(),
+              "lib/libzygisk.so": (obj / "loader/armeabi-v7a/stripped/libzygisk.so").read_bytes(),
+          }
+
+          now = time.localtime()[:6]
+          with zipfile.ZipFile(out_zip, "w", zipfile.ZIP_DEFLATED) as zf:
+              zi = zipfile.ZipInfo("module.prop", now)
+              zi.external_attr = (0o644 & 0xFFFF) << 16
+              zf.writestr(zi, module_prop.encode("utf-8"))
+              for name, data in files_0755.items():
+                  zi = zipfile.ZipInfo(name, now)
+                  zi.external_attr = (0o755 & 0xFFFF) << 16
+                  zf.writestr(zi, data)
+
+          with zipfile.ZipFile(out_zip, "r") as zf:
+              assert zf.testzip() is None, "Corrupt rezygisk-herolte-minimal.zip"
+              assert "sepolicy.rule" not in zf.namelist(), "sepolicy.rule must not be included"
+              print("Packed minimal ReZygisk:", zf.namelist())
+          PYEOF
+
       - name: Build Ambatukam-Next.apk (KernelSU-Next dev UAPI 6)
         env:
           ANDROID_NDK_ROOT: ${{ steps.setup-ndk.outputs.ndk-path }}
@@ -291,50 +420,12 @@ jobs:
           PYEOF
 
           mkdir -p app/src/main/assets
+          cp -f "$GITHUB_WORKSPACE/artifacts/rezygisk-herolte-minimal.zip" app/src/main/assets/zygisk_builtin.zip
           python3 - << 'PYEOF'
-          import json, urllib.request, zipfile, io
-          req = urllib.request.Request(
-              "https://api.github.com/repos/JingMatrix/NeoZygisk/releases/latest",
-              headers={"User-Agent": "HeroGrace-CI"}
-          )
-          with urllib.request.urlopen(req, timeout=30) as r:
-              rel = json.loads(r.read().decode())
-          assets = [a for a in rel.get("assets", []) if a["name"].endswith(".zip")]
-          assert assets, f"No zip asset found in NeoZygisk release: {rel.get('tag_name')}"
-          url = assets[0]["browser_download_url"]
-          print("Downloading NeoZygisk:", assets[0]["name"], url)
-          raw = urllib.request.urlopen(url, timeout=30).read()
-          with zipfile.ZipFile(io.BytesIO(raw), "r") as zin, zipfile.ZipFile(
-              "app/src/main/assets/zygisk_builtin.zip", "w", zipfile.ZIP_DEFLATED
-          ) as zout:
-              names = set(zin.namelist())
-              for fn in ("post-fs-data.sh", "service.sh", "uninstall.sh", "action.sh", "sepolicy.rule"):
-                  if fn in names:
-                      zout.writestr(fn, zin.read(fn))
-              if "module.prop" in names:
-                  mp = zin.read("module.prop").decode("utf-8", "replace")
-                  lines = []
-                  for line in mp.splitlines():
-                      if line.startswith("id="):
-                          lines.append("id=ambatukam_zygisk")
-                      elif line.startswith("name="):
-                          lines.append("name=Ambatukam Built-in Zygisk")
-                      else:
-                          lines.append(line)
-                  zout.writestr("module.prop", "\n".join(lines) + "\n")
-              mapping = {
-                  "bin/arm64-v8a/zygiskd": "bin/zygiskd64",
-                  "bin/armeabi-v7a/zygiskd": "bin/zygiskd32",
-                  "lib/arm64-v8a/libzygisk.so": "lib64/libzygisk.so",
-                  "lib/arm64-v8a/libzygisk_ptrace.so": "bin/zygisk-ptrace64",
-                  "lib/armeabi-v7a/libzygisk.so": "lib/libzygisk.so",
-              }
-              for src, dst in mapping.items():
-                  assert src in names, f"Missing {src} in NeoZygisk zip"
-                  zout.writestr(dst, zin.read(src))
+          import zipfile
           with zipfile.ZipFile("app/src/main/assets/zygisk_builtin.zip", "r") as zf:
               assert zf.testzip() is None, "Corrupt zygisk_builtin.zip"
-              print("Packed zygisk_builtin.zip:", zf.namelist())
+              print("Embedded zygisk_builtin.zip:", zf.namelist())
           PYEOF
 
           python3 - << 'PYEOF'
@@ -621,6 +712,13 @@ jobs:
           path: artifacts/Ambatukam-Next.apk
           if-no-files-found: warn
 
+      - name: Upload Minimal ReZygisk Artifact
+        uses: actions/upload-artifact@v7
+        with:
+          name: ReZygisk-herolte-Minimal
+          path: artifacts/rezygisk-herolte-minimal.zip
+          if-no-files-found: warn
+
       - name: Publish GitHub Pre-Release
         uses: softprops/action-gh-release@v2
         with:
@@ -631,3 +729,4 @@ jobs:
           files: |
             artifacts/HeroGrace-herolte-AnyKernel3.zip
             artifacts/Ambatukam-Next.apk
+            artifacts/rezygisk-herolte-minimal.zip
