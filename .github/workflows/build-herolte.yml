@@ -433,12 +433,13 @@ jobs:
           PYEOF
 
           mkdir -p app/src/main/assets
-          cp -f "$GITHUB_WORKSPACE/artifacts/rezygisk-herolte-minimal.zip" app/src/main/assets/zygisk_builtin.zip
+          cp -f "$GITHUB_WORKSPACE/.github/assets/neozygisk_builtin.zip" app/src/main/assets/neozygisk_builtin.zip
+          cp -f "$GITHUB_WORKSPACE/.github/assets/nm-arm64" app/src/main/assets/nm-arm64
           python3 - << 'PYEOF'
           import zipfile
-          with zipfile.ZipFile("app/src/main/assets/zygisk_builtin.zip", "r") as zf:
-              assert zf.testzip() is None, "Corrupt zygisk_builtin.zip"
-              print("Embedded zygisk_builtin.zip:", zf.namelist())
+          with zipfile.ZipFile("app/src/main/assets/neozygisk_builtin.zip", "r") as zf:
+              assert zf.testzip() is None, "Corrupt neozygisk_builtin.zip"
+              print("Embedded neozygisk_builtin.zip:", zf.namelist())
           PYEOF
 
           python3 - << 'PYEOF'
@@ -461,7 +462,46 @@ jobs:
           home = home.replace(old_home_1, new_home_1, 1)
 
           old_home_2 = '                    if (homeInfo.suSFS == "Supported") {'
-          new_home_2 = '                    if (homeInfo.suSFS?.trim() == "Supported") {'
+          new_home_2 = (
+              '                    val nomountEnabled = runCatching { Natives.isDefaultUmountModules() }.getOrDefault(false)\n'
+              '                    var nomountDialogText by remember { mutableStateOf<String?>(null) }\n'
+              '                    if (nomountEnabled) {\n'
+              '                        val nmVer = remember {\n'
+              '                            runCatching {\n'
+              '                                val out = com.topjohnwu.superuser.Shell.cmd("/data/adb/ksu/nomount/nm --version 2>/dev/null || echo 23").exec().out.joinToString("").trim()\n'
+              '                                out.ifEmpty { "23" }\n'
+              '                            }.getOrDefault("23")\n'
+              '                        }\n'
+              '                        InfoCardItem(\n'
+              '                            label = "NoMount",\n'
+              '                            content = "Nomount+$nmVer+Builtin",\n'
+              '                            icon = Icons.Filled.Extension\n'
+              '                        )\n'
+              '                        Row(\n'
+              '                            modifier = Modifier.fillMaxWidth().padding(top = 4.dp),\n'
+              '                            horizontalArrangement = Arrangement.End\n'
+              '                        ) {\n'
+              '                            TextButton(onClick = {\n'
+              '                                val out = com.topjohnwu.superuser.Shell.cmd(\n'
+              '                                    "mkdir -p /data/adb/ksu/nomount; " +\n'
+              '                                    "if [ -x /data/adb/ksu/nomount/nm ]; then /data/adb/ksu/nomount/nm status 2>&1 || echo Nomount+$nmVer+Builtin; else echo Nomount+$nmVer+Builtin; fi"\n'
+              '                                ).exec().out.joinToString("\\n").ifBlank { "Nomount+$nmVer+Builtin (Ready)" }\n'
+              '                                nomountDialogText = out\n'
+              '                            }) {\n'
+              '                                Text("Run")\n'
+              '                            }\n'
+              '                        }\n'
+              '                        nomountDialogText?.let { msg ->\n'
+              '                            AlertDialog(\n'
+              '                                onDismissRequest = { nomountDialogText = null },\n'
+              '                                title = { Text("Nomount+$nmVer+Builtin") },\n'
+              '                                text = { Text(msg) },\n'
+              '                                confirmButton = { TextButton(onClick = { nomountDialogText = null }) { Text("OK") } }\n'
+              '                            )\n'
+              '                        }\n'
+              '                    }\n'
+              '                    if (homeInfo.suSFS?.trim() == "Supported") {'
+          )
           assert old_home_2 in home, "Home.kt SUSFS render condition not found"
           home = home.replace(old_home_2, new_home_2, 1)
           home_p.write_text(home)
@@ -503,16 +543,31 @@ jobs:
           zygisk_sw = (
               "                if (Natives.setDefaultUmountModules(it)) {\n"
               "                    umountChecked = it\n"
+              "                    if (it) {\n"
+              "                        scope.launch(kotlinx.coroutines.Dispatchers.IO) {\n"
+              "                            val tmpNm = java.io.File(context.cacheDir, \"nm-arm64\")\n"
+              "                            runCatching {\n"
+              "                                context.assets.open(\"nm-arm64\").use { inp ->\n"
+              "                                    tmpNm.outputStream().use { out -> inp.copyTo(out) }\n"
+              "                                }\n"
+              "                                com.topjohnwu.superuser.Shell.cmd(\n"
+              "                                    \"mkdir -p /data/adb/ksu/nomount && cp -f '\" + tmpNm.absolutePath + \"' /data/adb/ksu/nomount/nm && chmod 0755 /data/adb/ksu/nomount/nm\"\n"
+              "                                ).exec()\n"
+              "                            }\n"
+              "                            tmpNm.delete()\n"
+              "                        }\n"
+              "                    }\n"
               "                }\n"
               "            }\n\n"
               "            var zygiskStealthChecked by rememberSaveable { mutableStateOf(false) }\n"
               "            var zygiskStealthLoading by remember { mutableStateOf(true) }\n"
               "            var zygiskRunning by remember { mutableStateOf(false) }\n"
+              "            var neoZygiskDialogText by remember { mutableStateOf<String?>(null) }\n"
               "            LaunchedEffect(Unit) {\n"
               "                val (initChecked, isRunning) = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {\n"
               "                    val c = runCatching { Natives.isZygiskStealthEnabled() }.getOrDefault(false) ||\n"
               "                        com.topjohnwu.superuser.Shell.cmd(\n"
-              "                            \"[ -f /data/adb/ksu/.zygisk_stealth ] || ([ -d /data/adb/modules/ambatukam_zygisk ] && [ ! -f /data/adb/modules/ambatukam_zygisk/disable ])\"\n"
+              "                            \"[ -f /data/adb/ksu/.zygisk_stealth ] || [ -f /data/adb/post-fs-data.d/neozygisk_builtin.sh ]\"\n"
               "                        ).exec().isSuccess\n"
               "                    val r = com.topjohnwu.superuser.Shell.cmd(\n"
               "                        \"pidof zygiskd64 >/dev/null 2>&1 || pidof zygiskd32 >/dev/null 2>&1 || pgrep -f 'zygiskd|zygisk-ptrace' >/dev/null 2>&1\"\n"
@@ -545,21 +600,21 @@ jobs:
               "                scope.launch(kotlinx.coroutines.Dispatchers.IO) {\n"
               "                    var ok = false\n"
               "                    if (checked) {\n"
-              "                        val tmpZip = java.io.File(context.cacheDir, \"zygisk_builtin.zip\")\n"
+              "                        val tmpZip = java.io.File(context.cacheDir, \"neozygisk_builtin.zip\")\n"
               "                        runCatching {\n"
-              "                            context.assets.open(\"zygisk_builtin.zip\").use { inp ->\n"
+              "                            context.assets.open(\"neozygisk_builtin.zip\").use { inp ->\n"
               "                                tmpZip.outputStream().use { out -> inp.copyTo(out) }\n"
               "                            }\n"
               "                            val res = com.topjohnwu.superuser.Shell.cmd(\n"
-              "                                \"for m in neozygisk zygisksu rezygisk; do [ -d /data/adb/modules/\\$m ] && touch /data/adb/modules/\\$m/disable; done; \" +\n"
-              "                                \"rm -rf /data/adb/modules/ambatukam_zygisk && \" +\n"
-              "                                \"mkdir -p /data/adb/modules/ambatukam_zygisk && \" +\n"
-              "                                \"unzip -o '\" + tmpZip.absolutePath + \"' -d /data/adb/modules/ambatukam_zygisk && \" +\n"
-              "                                \"if [ ! -f /data/adb/modules/ambatukam_zygisk/module.prop ]; then sub=$(find /data/adb/modules/ambatukam_zygisk -mindepth 2 -maxdepth 2 -name module.prop | head -n 1); [ -n \\\"\\$sub\\\" ] && mv \\\"\\${sub%/*}\\\"/* /data/adb/modules/ambatukam_zygisk/ 2>/dev/null || true; fi; \" +\n"
-              "                                \"chmod -R 0755 /data/adb/modules/ambatukam_zygisk && \" +\n"
-              "                                \"chcon -R u:object_r:system_lib_file:s0 /data/adb/modules/ambatukam_zygisk/lib /data/adb/modules/ambatukam_zygisk/lib64 2>/dev/null || true; \" +\n"
-              "                                \"rm -f /data/adb/modules/ambatukam_zygisk/disable && \" +\n"
-              "                                \"mkdir -p /data/adb/ksu && touch /data/adb/ksu/.zygisk_stealth\"\n"
+              "                                \"for m in neozygisk zygisksu rezygisk ambatukam_zygisk; do [ -d /data/adb/modules/\\$m ] && touch /data/adb/modules/\\$m/disable; done; \" +\n"
+              "                                \"rm -rf /data/adb/ksu/neozygisk && \" +\n"
+              "                                \"mkdir -p /data/adb/ksu/neozygisk /data/adb/post-fs-data.d && \" +\n"
+              "                                \"unzip -o '\" + tmpZip.absolutePath + \"' -d /data/adb/ksu/neozygisk && \" +\n"
+              "                                \"chmod -R 0755 /data/adb/ksu/neozygisk && \" +\n"
+              "                                \"chcon -R u:object_r:system_lib_file:s0 /data/adb/ksu/neozygisk/lib /data/adb/ksu/neozygisk/lib64 2>/dev/null || true; \" +\n"
+              "                                \"printf '#!/system/bin/sh\\nsh /data/adb/ksu/neozygisk/post-fs-data.sh\\n' > /data/adb/post-fs-data.d/neozygisk_builtin.sh && \" +\n"
+              "                                \"chmod 0755 /data/adb/post-fs-data.d/neozygisk_builtin.sh && \" +\n"
+              "                                \"touch /data/adb/ksu/.zygisk_stealth\"\n"
               "                            ).exec()\n"
               "                            ok = res.isSuccess\n"
               "                        }\n"
@@ -571,7 +626,7 @@ jobs:
               "                    } else {\n"
               "                        runCatching {\n"
               "                            com.topjohnwu.superuser.Shell.cmd(\n"
-              "                                \"touch /data/adb/modules/ambatukam_zygisk/disable 2>/dev/null; rm -f /data/adb/ksu/.zygisk_stealth\"\n"
+              "                                \"rm -f /data/adb/post-fs-data.d/neozygisk_builtin.sh /data/adb/ksu/.zygisk_stealth\"\n"
               "                            ).exec()\n"
               "                            Natives.setZygiskStealthEnabled(false)\n"
               "                            execKsud(\"feature save\", true)\n"
@@ -586,17 +641,40 @@ jobs:
               "                        if (ok) {\n"
               "                            zygiskStealthChecked = checked\n"
               "                            val msg = if (checked) {\n"
-              "                                \"Đã bật Zygisk Stealth — khởi động lại để nạp vào zygote\"\n"
+              "                                \"Đã bật NeoZygisk tích hợp — khởi động lại để nạp vào zygote\"\n"
               "                            } else {\n"
-              "                                \"Đã tắt ẩn VMA — khởi động lại để rút Zygisk khỏi zygote\"\n"
+              "                                \"Đã tắt NeoZygisk tích hợp — khởi động lại để rút khỏi zygote\"\n"
               "                            }\n"
               "                            Toast.makeText(context, msg, Toast.LENGTH_SHORT).show()\n"
               "                        } else {\n"
-              "                            Toast.makeText(context, \"Thao tác Zygisk thất bại\", Toast.LENGTH_SHORT).show()\n"
+              "                            Toast.makeText(context, \"Thao tác NeoZygisk thất bại\", Toast.LENGTH_SHORT).show()\n"
               "                        }\n"
               "                        zygiskStealthLoading = false\n"
               "                    }\n"
               "                }\n"
+              "            }\n"
+              "            if (zygiskStealthChecked) {\n"
+              "                Row(\n"
+              "                    modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp),\n"
+              "                    horizontalArrangement = Arrangement.End\n"
+              "                ) {\n"
+              "                    TextButton(onClick = {\n"
+              "                        val out = com.topjohnwu.superuser.Shell.cmd(\n"
+              "                            \"if [ -f /data/adb/neozygisk/module.prop ]; then cat /data/adb/neozygisk/module.prop; elif [ -f /data/adb/ksu/neozygisk/module.prop ]; then cat /data/adb/ksu/neozygisk/module.prop; else echo 'managedFeatures=kernel_umount'; fi\"\n"
+              "                        ).exec().out.joinToString(\"\\n\").ifBlank { \"managedFeatures=kernel_umount\" }\n"
+              "                        neoZygiskDialogText = \"Status of NeoZygisk\\n\\n\" + out\n"
+              "                    }) {\n"
+              "                        Text(\"Run\")\n"
+              "                    }\n"
+              "                }\n"
+              "            }\n"
+              "            neoZygiskDialogText?.let { msg ->\n"
+              "                AlertDialog(\n"
+              "                    onDismissRequest = { neoZygiskDialogText = null },\n"
+              "                    title = { Text(\"Status of NeoZygisk\") },\n"
+              "                    text = { Text(msg) },\n"
+              "                    confirmButton = { TextButton(onClick = { neoZygiskDialogText = null }) { Text(\"OK\") } }\n"
+              "                )\n"
               "            }"
           )
           assert old_umount_sw in settings, "Settings.kt umount switch not found"

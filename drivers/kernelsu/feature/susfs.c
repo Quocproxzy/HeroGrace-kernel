@@ -298,12 +298,21 @@ int ksu_susfs_reboot_supercall(unsigned int cmd, void __user *arg)
 	}
 #ifdef CONFIG_KSU_SUSFS_SUS_PATH
 	case CMD_SUSFS_ADD_SUS_PATH:
+	case CMD_SUSFS_ADD_SUS_PATH_LOOP:
 		error = susfs_add_sus_path(arg);
+		break;
+	case CMD_SUSFS_SET_ANDROID_DATA_ROOT_PATH:
+	case CMD_SUSFS_SET_SDCARD_ROOT_PATH:
+		error = 0;
 		break;
 #endif
 #ifdef CONFIG_KSU_SUSFS_SUS_MOUNT
 	case CMD_SUSFS_ADD_SUS_MOUNT:
 		error = susfs_add_sus_mount(arg);
+		break;
+	case CMD_SUSFS_HIDE_SUS_MNTS_FOR_NON_SU_PROCS:
+	case CMD_SUSFS_UMOUNT_FOR_ZYGOTE_ISO_SERVICE:
+		error = 0;
 		break;
 #endif
 #ifdef CONFIG_KSU_SUSFS_SUS_KSTAT
