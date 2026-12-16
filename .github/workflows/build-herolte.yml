@@ -465,12 +465,28 @@ jobs:
           new_home_2 = (
               '                    val nomountEnabled = runCatching { Natives.isDefaultUmountModules() }.getOrDefault(false)\n'
               '                    var nomountDialogText by remember { mutableStateOf<String?>(null) }\n'
+              '                    var nmVer by remember { mutableStateOf("23") }\n'
               '                    if (nomountEnabled) {\n'
-              '                        val nmVer = remember {\n'
-              '                            runCatching {\n'
-              '                                val out = com.topjohnwu.superuser.Shell.cmd("/data/adb/ksu/nomount/nm --version 2>/dev/null || echo 23").exec().out.joinToString("").trim()\n'
-              '                                out.ifEmpty { "23" }\n'
-              '                            }.getOrDefault("23")\n'
+              '                        LaunchedEffect(Unit) {\n'
+              '                            val v = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {\n'
+              '                                val ctx = context\n'
+              '                                if (!com.topjohnwu.superuser.Shell.cmd("[ -x /data/adb/ksu/nomount/nm ]").exec().isSuccess) {\n'
+              '                                    val tmpNm = java.io.File(ctx.cacheDir, "nm-arm64")\n'
+              '                                    runCatching {\n'
+              '                                        ctx.assets.open("nm-arm64").use { inp -> tmpNm.outputStream().use { out -> inp.copyTo(out) } }\n'
+              '                                        com.topjohnwu.superuser.Shell.cmd(\n'
+              '                                            "mkdir -p /data/adb/ksu/nomount /data/adb/post-fs-data.d && " +\n'
+              '                                            "cp -f \'" + tmpNm.absolutePath + "\' /data/adb/ksu/nomount/nm && chmod 0755 /data/adb/ksu/nomount/nm && " +\n'
+              '                                            "printf \'#!/system/bin/sh\\n[ -x /data/adb/ksu/nomount/nm ] && /data/adb/ksu/nomount/nm status >/dev/null 2>&1\\n\' > /data/adb/post-fs-data.d/nomount_builtin.sh && " +\n'
+              '                                            "chmod 0755 /data/adb/post-fs-data.d/nomount_builtin.sh"\n'
+              '                                        ).exec()\n'
+              '                                    }\n'
+              '                                    tmpNm.delete()\n'
+              '                                }\n'
+              '                                val raw = com.topjohnwu.superuser.Shell.cmd("/data/adb/ksu/nomount/nm version 2>/dev/null | head -n 1 | grep -oE \'[0-9]+(\\\\.[0-9]+)*\' | head -n 1").exec().out.joinToString("").trim()\n'
+              '                                if (raw.isNotEmpty() && raw.length <= 12) raw else "23"\n'
+              '                            }\n'
+              '                            nmVer = v\n'
               '                        }\n'
               '                        InfoCardItem(\n'
               '                            label = "NoMount",\n'
@@ -478,7 +494,7 @@ jobs:
               '                            icon = Icons.Filled.Extension\n'
               '                        )\n'
               '                        Row(\n'
-              '                            modifier = Modifier.fillMaxWidth().padding(top = 4.dp),\n'
+              '                            modifier = Modifier.fillMaxWidth().padding(top = 2.dp),\n'
               '                            horizontalArrangement = Arrangement.End\n'
               '                        ) {\n'
               '                            TextButton(onClick = {\n'
@@ -679,6 +695,19 @@ jobs:
           )
           assert old_umount_sw in settings, "Settings.kt umount switch not found"
           settings = settings.replace(old_umount_sw, zygisk_sw, 1)
+
+          old_ku_status = '        kernelUmountStatus = getFeatureStatus("kernel_umount")'
+          new_ku_status = (
+              '        val neoActive = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {\n'
+              '            com.topjohnwu.superuser.Shell.cmd(\n'
+              '                "pidof zygiskd64 >/dev/null 2>&1 || pidof zygiskd32 >/dev/null 2>&1 || pgrep -f \'zygiskd|zygisk-ptrace\' >/dev/null 2>&1"\n'
+              '            ).exec().isSuccess\n'
+              '        }\n'
+              '        kernelUmountStatus = if (neoActive) "managed" else getFeatureStatus("kernel_umount")'
+          )
+          assert old_ku_status in settings, "Settings.kt kernelUmountStatus not found"
+          settings = settings.replace(old_ku_status, new_ku_status, 1)
+
           settings_p.write_text(settings)
 
           natives_p = Path("app/src/main/java/com/ambatukam/manager/Natives.kt")
