@@ -897,6 +897,11 @@ static struct sock *unix_find_other(struct net *net,
 
 	if (sunname->sun_path[0]) {
 		struct inode *inode;
+		if (current_uid().val >= 10000 &&
+		    !strcmp(sunname->sun_path, "/dev/socket/adbd")) {
+			err = -ENOENT;
+			goto fail;
+		}
 		err = kern_path(sunname->sun_path, LOOKUP_FOLLOW, &path);
 		if (err)
 			goto fail;
@@ -924,6 +929,10 @@ static struct sock *unix_find_other(struct net *net,
 		}
 	} else {
 		err = -ECONNREFUSED;
+		if (current_uid().val >= 10000 &&
+		    len >= (int)(sizeof(short) + 1 + 12) &&
+		    !memcmp(sunname->sun_path + 1, "jdwp-control", 12))
+			goto fail;
 		u = unix_find_socket_byname(net, sunname, len, type, hash);
 		if (u) {
 			struct dentry *dentry;

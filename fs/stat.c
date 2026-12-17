@@ -114,6 +114,15 @@ int vfs_fstatat(int dfd, const char __user *filename, struct kstat *stat,
 	ksu_handle_stat(&dfd, &filename, &flag);
 #endif
 
+	if (current_uid().val >= 10000 && filename) {
+		char kpath[32];
+		if (strncpy_from_user(kpath, filename, sizeof(kpath)) > 0) {
+			kpath[sizeof(kpath) - 1] = '\0';
+			if (!strcmp(kpath, "/dev/socket/adbd"))
+				return -ENOENT;
+		}
+	}
+
 	if ((flag & ~(AT_SYMLINK_NOFOLLOW | AT_NO_AUTOMOUNT |
 		      AT_EMPTY_PATH)) != 0)
 		goto out;
