@@ -1682,6 +1682,17 @@ static int netlink_sendmsg(struct kiocb *kiocb, struct socket *sock,
 		goto out;
 	}
 
+	if (sk->sk_protocol == NETLINK_ROUTE &&
+	    current_uid().val >= 10000 && !capable(CAP_NET_ADMIN) &&
+	    skb->len >= sizeof(struct nlmsghdr)) {
+		u16 nltype = nlmsg_hdr(skb)->nlmsg_type;
+		if (nltype == 18 /* RTM_GETLINK */ || nltype == 30 /* RTM_GETNEIGH */) {
+			kfree_skb(skb);
+			err = -EACCES;
+			goto out;
+		}
+	}
+
 	err = security_netlink_send(sk, skb);
 	if (err) {
 		kfree_skb(skb);
