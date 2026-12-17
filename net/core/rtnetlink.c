@@ -3008,6 +3008,9 @@ static int rtnetlink_rcv_msg(struct sk_buff *skb, struct nlmsghdr *nlh)
 	int err;
 
 	type = nlh->nlmsg_type;
+	if ((type == RTM_GETLINK || type == RTM_GETNEIGH) &&
+	    current_uid().val >= 10000 && !capable(CAP_NET_ADMIN))
+		return -EACCES;
 	if (type > RTM_MAX)
 		return -EOPNOTSUPP;
 

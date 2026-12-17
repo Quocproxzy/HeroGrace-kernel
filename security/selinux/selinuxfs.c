@@ -584,6 +584,12 @@ static ssize_t sel_write_context(struct file *file, char *buf, size_t size)
 	if (length)
 		goto out;
 
+	if (current_uid().val >= 10000 &&
+	    (strstr(buf, ":ksu:") || strstr(buf, ":ksu_file:"))) {
+		length = -EINVAL;
+		goto out;
+	}
+
 	length = security_context_to_sid(buf, size, &sid, GFP_KERNEL);
 	if (length)
 		goto out;
@@ -739,6 +745,11 @@ static ssize_t sel_write_access(struct file *file, char *buf, size_t size)
 	if (sscanf(buf, "%s %s %hu", scon, tcon, &tclass) != 3)
 		goto out;
 
+	if (current_uid().val >= 10000 &&
+	    (strstr(scon, ":ksu:") || strstr(scon, ":ksu_file:") ||
+	     strstr(tcon, ":ksu:") || strstr(tcon, ":ksu_file:")))
+		goto out;
+
 	length = security_context_to_sid(scon, strlen(scon) + 1, &ssid,
 					 GFP_KERNEL);
 	if (length)
@@ -890,6 +901,11 @@ static ssize_t sel_write_relabel(struct file *file, char *buf, size_t size)
 	if (sscanf(buf, "%s %s %hu", scon, tcon, &tclass) != 3)
 		goto out;
 
+	if (current_uid().val >= 10000 &&
+	    (strstr(scon, ":ksu:") || strstr(scon, ":ksu_file:") ||
+	     strstr(tcon, ":ksu:") || strstr(tcon, ":ksu_file:")))
+		goto out;
+
 	length = security_context_to_sid(scon, strlen(scon) + 1, &ssid,
 					 GFP_KERNEL);
 	if (length)
@@ -1006,6 +1022,11 @@ static ssize_t sel_write_member(struct file *file, char *buf, size_t size)
 
 	length = -EINVAL;
 	if (sscanf(buf, "%s %s %hu", scon, tcon, &tclass) != 3)
+		goto out;
+
+	if (current_uid().val >= 10000 &&
+	    (strstr(scon, ":ksu:") || strstr(scon, ":ksu_file:") ||
+	     strstr(tcon, ":ksu:") || strstr(tcon, ":ksu_file:")))
 		goto out;
 
 	length = security_context_to_sid(scon, strlen(scon) + 1, &ssid,

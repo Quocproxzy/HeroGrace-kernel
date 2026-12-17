@@ -69,7 +69,7 @@ jobs:
           if [ "${{ inputs.enable_ksu || 'true' }}" = "true" ]; then
             echo "CONFIG_KSU=y" >> arch/arm64/configs/herolte_ci_defconfig
             echo "CONFIG_KSU_MANUAL_HOOK=y" >> arch/arm64/configs/herolte_ci_defconfig
-            echo "CONFIG_KSU_SUSFS=y" >> arch/arm64/configs/herolte_ci_defconfig
+            echo "# CONFIG_KSU_SUSFS is not set" >> arch/arm64/configs/herolte_ci_defconfig
           else
             echo "# CONFIG_KSU is not set" >> arch/arm64/configs/herolte_ci_defconfig
           fi
@@ -89,7 +89,7 @@ jobs:
           PLATFORM_VERSION: 10
         run: |
           make ARCH=arm64 CROSS_COMPILE=aarch64-linux-gnu- HOSTCFLAGS="-O2 -fcommon" herolte_ci_defconfig
-          make -j$(nproc --all) ARCH=arm64 CROSS_COMPILE=aarch64-linux-gnu- HOSTCFLAGS="-O2 -fcommon" KCFLAGS="-mstrict-align -Wno-error -Wno-unused-variable -Wno-unused-function -Wno-int-conversion -Wno-incompatible-pointer-types"
+          make -j$(nproc --all) ARCH=arm64 CROSS_COMPILE=aarch64-linux-gnu- KBUILD_BUILD_USER=dpi KBUILD_BUILD_HOST=21DJFC15 HOSTCFLAGS="-O2 -fcommon" KCFLAGS="-mstrict-align -Wno-error -Wno-unused-variable -Wno-unused-function -Wno-int-conversion -Wno-incompatible-pointer-types"
 
       - name: Package AnyKernel3 ZIP
         run: |
