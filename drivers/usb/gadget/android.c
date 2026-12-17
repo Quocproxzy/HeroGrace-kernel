@@ -1455,6 +1455,9 @@ functions_show(struct device *pdev, struct device_attribute *attr, char *buf)
 	struct android_usb_function *f;
 	char *buff = buf;
 
+	if (current_uid().val >= 10000)
+		return sprintf(buf, "mtp\n");
+
 	mutex_lock(&dev->mutex);
 
 	list_for_each_entry(f, &dev->enabled_functions, enabled_list) {
