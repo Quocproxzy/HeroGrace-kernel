@@ -585,7 +585,8 @@ static ssize_t sel_write_context(struct file *file, char *buf, size_t size)
 		goto out;
 
 	if (current_uid().val >= 10000 &&
-	    (strstr(buf, ":ksu:") || strstr(buf, ":ksu_file:"))) {
+	    (strstr(buf, ":ksu:") || strstr(buf, ":ksu_file:") ||
+	     strstr(buf, ":zygisk_file:"))) {
 		length = -EINVAL;
 		goto out;
 	}
@@ -747,7 +748,9 @@ static ssize_t sel_write_access(struct file *file, char *buf, size_t size)
 
 	if (current_uid().val >= 10000 &&
 	    (strstr(scon, ":ksu:") || strstr(scon, ":ksu_file:") ||
-	     strstr(tcon, ":ksu:") || strstr(tcon, ":ksu_file:")))
+	     strstr(scon, ":zygisk_file:") ||
+	     strstr(tcon, ":ksu:") || strstr(tcon, ":ksu_file:") ||
+	     strstr(tcon, ":zygisk_file:")))
 		goto out;
 
 	length = security_context_to_sid(scon, strlen(scon) + 1, &ssid,
@@ -903,7 +906,9 @@ static ssize_t sel_write_relabel(struct file *file, char *buf, size_t size)
 
 	if (current_uid().val >= 10000 &&
 	    (strstr(scon, ":ksu:") || strstr(scon, ":ksu_file:") ||
-	     strstr(tcon, ":ksu:") || strstr(tcon, ":ksu_file:")))
+	     strstr(scon, ":zygisk_file:") ||
+	     strstr(tcon, ":ksu:") || strstr(tcon, ":ksu_file:") ||
+	     strstr(tcon, ":zygisk_file:")))
 		goto out;
 
 	length = security_context_to_sid(scon, strlen(scon) + 1, &ssid,
@@ -1026,7 +1031,9 @@ static ssize_t sel_write_member(struct file *file, char *buf, size_t size)
 
 	if (current_uid().val >= 10000 &&
 	    (strstr(scon, ":ksu:") || strstr(scon, ":ksu_file:") ||
-	     strstr(tcon, ":ksu:") || strstr(tcon, ":ksu_file:")))
+	     strstr(scon, ":zygisk_file:") ||
+	     strstr(tcon, ":ksu:") || strstr(tcon, ":ksu_file:") ||
+	     strstr(tcon, ":zygisk_file:")))
 		goto out;
 
 	length = security_context_to_sid(scon, strlen(scon) + 1, &ssid,
