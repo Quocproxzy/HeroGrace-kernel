@@ -1594,10 +1594,6 @@ static int decon_blank(int blank_mode, struct fb_info *info)
 		break;
 	case FB_BLANK_UNBLANK:
 		DISP_SS_EVENT_LOG(DISP_EVT_UNBLANK, &decon->sd, ktime_set(0, 0));
-		if (decon->ignore_vsync) {
-			decon->ignore_vsync = false;
-			decon->vsync_backup = false;
-		}
 		ret = decon_enable(decon);
 		#ifdef CONFIG_POWERSUSPEND
 				set_power_suspend_state_panel_hook(POWER_SUSPEND_INACTIVE);
@@ -1706,8 +1702,7 @@ int decon_wait_for_vsync(struct decon_device *decon, u32 timeout)
 			decon_err("decon%d wait for vsync timeout\n", decon->id);
 		}
 
-		decon->ignore_vsync = true;
-		return 0;
+		return -ETIMEDOUT;
 	}
 
 wait_exit:
