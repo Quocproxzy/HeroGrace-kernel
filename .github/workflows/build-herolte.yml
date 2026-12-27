@@ -42,31 +42,6 @@ on:
         type: boolean
 
 jobs:
-  detect-changes:
-    runs-on: ubuntu-22.04
-    outputs:
-      build_apk: ${{ steps.check.outputs.build_apk }}
-    steps:
-      - name: Checkout repository
-        uses: actions/checkout@v7
-        with:
-          fetch-depth: 2
-
-      - name: Check if Manager APK rebuild is needed
-        id: check
-        run: |
-          if [ "${{ github.event_name }}" = "workflow_dispatch" ]; then
-            echo "build_apk=${{ inputs.build_apk || false }}" >> "$GITHUB_OUTPUT"
-          elif git rev-parse --verify HEAD~1 >/dev/null 2>&1; then
-            if git diff --name-only HEAD~1 HEAD | grep -qE '^(\.github/assets/|\.github/workflows/build-herolte\.yml$)'; then
-              echo "build_apk=true" >> "$GITHUB_OUTPUT"
-            else
-              echo "build_apk=false" >> "$GITHUB_OUTPUT"
-            fi
-          else
-            echo "build_apk=false" >> "$GITHUB_OUTPUT"
-          fi
-
   build-kernel:
     runs-on: ubuntu-22.04
     steps:
@@ -168,31 +143,26 @@ jobs:
           . tools/ak3-core.sh;
           dump_boot;
           write_boot;
+          if [ -f apk/ambatukam-manager.apk ]; then
+            if [ -d /sdcard/Download ] && [ -w /sdcard/Download ]; then
+              cp -f apk/ambatukam-manager.apk /sdcard/Download/ambatukam-manager.apk && ui_print "APK saved to /sdcard/Download/ambatukam-manager.apk";
+            elif [ -d /data/media/0/Download ] && [ -w /data/media/0/Download ]; then
+              cp -f apk/ambatukam-manager.apk /data/media/0/Download/ambatukam-manager.apk && ui_print "APK saved to /sdcard/Download/ambatukam-manager.apk";
+            fi;
+          fi;
           EOF
 
           cd AnyKernel3
           zip -r9 ../artifacts/HeroGrace-herolte-AnyKernel3.zip . -x ".git*" "README.md" "*placeholder"
 
-      - name: Upload Kernel AnyKernel3 Artifact
+      - name: Upload Raw Kernel AnyKernel3 Artifact
         uses: actions/upload-artifact@v7
         with:
-          name: HeroGrace-herolte-AnyKernel3-${{ github.sha }}
+          name: kernel-anykernel3-raw
           path: artifacts/HeroGrace-herolte-AnyKernel3.zip
-          if-no-files-found: warn
-
-      - name: Publish GitHub Pre-Release
-        env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        run: |
-          gh release create "build-${{ github.run_number }}" \
-            artifacts/HeroGrace-herolte-AnyKernel3.zip \
-            --title "HeroGrace herolte OneUI-8.5 #${{ github.run_number }}" \
-            --prerelease \
-            --notes "Commit: ${{ github.sha }}"
+          if-no-files-found: error
 
   build-manager-apk:
-    needs: [detect-changes, build-kernel]
-    if: needs.detect-changes.outputs.build_apk == 'true'
     runs-on: ubuntu-22.04
     steps:
       - name: Checkout repository
@@ -406,6 +376,7 @@ jobs:
           ./gradlew assembleRelease --no-daemon
 
           APK_OUT=$(find app/build/outputs/apk/release -maxdepth 1 -name "*.apk" | head -n 1)
+          cp -f "$APK_OUT" "$GITHUB_WORKSPACE/artifacts/ambatukam-manager-33355.apk"
           cp -f "$APK_OUT" "$GITHUB_WORKSPACE/artifacts/Ambatukam-Next.apk"
 
           APKSIGNER=$(find "$ANDROID_HOME/build-tools" -name "apksigner" | sort -V | tail -n 1)
@@ -426,14 +397,49 @@ jobs:
       - name: Upload Manager APK Artifact
         uses: actions/upload-artifact@v7
         with:
-          name: Ambatukam-Next-APK-${{ github.sha }}
-          path: artifacts/Ambatukam-Next.apk
-          if-no-files-found: warn
+          name: ambatukam-manager-33355-${{ github.sha }}
+          path: artifacts/ambatukam-manager-33355.apk
+          if-no-files-found: error
 
-      - name: Attach Manager APK to Pre-Release
+  package-bundle:
+    needs: [build-kernel, build-manager-apk]
+    runs-on: ubuntu-22.04
+    steps:
+      - name: Download Raw Kernel AnyKernel3
+        uses: actions/download-artifact@v7
+        with:
+          name: kernel-anykernel3-raw
+          path: bundle
+
+      - name: Download Manager APK
+        uses: actions/download-artifact@v7
+        with:
+          name: ambatukam-manager-33355-${{ github.sha }}
+          path: bundle/apk
+
+      - name: Inject APK into AnyKernel3 ZIP
+        run: |
+          mkdir -p bundle/apk_stage/apk artifacts
+          cp -f bundle/apk/ambatukam-manager-33355.apk bundle/apk_stage/apk/ambatukam-manager.apk
+          cp -f bundle/HeroGrace-herolte-AnyKernel3.zip artifacts/HeroGrace-herolte-AnyKernel3.zip
+          cp -f bundle/apk/ambatukam-manager-33355.apk artifacts/ambatukam-manager-33355.apk
+          (cd bundle/apk_stage && zip -r9 "$GITHUB_WORKSPACE/artifacts/HeroGrace-herolte-AnyKernel3.zip" apk/ambatukam-manager.apk)
+          ls -lh artifacts/
+
+      - name: Upload Final Bundled AnyKernel3 Artifact
+        uses: actions/upload-artifact@v7
+        with:
+          name: HeroGrace-herolte-AnyKernel3-${{ github.sha }}
+          path: artifacts/HeroGrace-herolte-AnyKernel3.zip
+          if-no-files-found: error
+
+      - name: Publish GitHub Pre-Release
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
-          gh release upload "build-${{ github.run_number }}" \
-            artifacts/Ambatukam-Next.apk \
-            --clobber || true
+          gh release create "build-${{ github.run_number }}" \
+            artifacts/HeroGrace-herolte-AnyKernel3.zip \
+            artifacts/ambatukam-manager-33355.apk \
+            --title "HeroGrace herolte OneUI-8.5 #${{ github.run_number }}" \
+            --prerelease \
+            --notes "Commit: ${{ github.sha }} (bundled kernel + com.ambatukam.manager 33355)"
