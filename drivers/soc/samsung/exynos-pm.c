@@ -215,9 +215,14 @@ static int exynos_pm_enter(suspend_state_t state)
 	return early_wakeup;
 }
 
+static int exynos_pm_valid(suspend_state_t state)
+{
+	return 0;
+}
+
 static const struct platform_suspend_ops exynos_pm_ops = {
 	.enter		= exynos_pm_enter,
-	.valid		= suspend_valid_only_mem,
+	.valid		= exynos_pm_valid,
 };
 
 #if defined(CONFIG_SEC_PM_DEBUG)
