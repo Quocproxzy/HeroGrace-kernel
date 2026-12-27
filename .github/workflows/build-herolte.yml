@@ -35,15 +35,54 @@ on:
         required: true
         default: true
         type: boolean
+      build_apk:
+        description: 'Build Ambatukam Manager APK'
+        required: false
+        default: false
+        type: boolean
 
 jobs:
-  build-herolte:
+  detect-changes:
+    runs-on: ubuntu-22.04
+    outputs:
+      build_apk: ${{ steps.check.outputs.build_apk }}
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v7
+        with:
+          fetch-depth: 2
+
+      - name: Check if Manager APK rebuild is needed
+        id: check
+        run: |
+          if [ "${{ github.event_name }}" = "workflow_dispatch" ]; then
+            echo "build_apk=${{ inputs.build_apk || false }}" >> "$GITHUB_OUTPUT"
+          elif git rev-parse --verify HEAD~1 >/dev/null 2>&1; then
+            if git diff --name-only HEAD~1 HEAD | grep -qE '^(\.github/assets/|\.github/workflows/build-herolte\.yml$)'; then
+              echo "build_apk=true" >> "$GITHUB_OUTPUT"
+            else
+              echo "build_apk=false" >> "$GITHUB_OUTPUT"
+            fi
+          else
+            echo "build_apk=false" >> "$GITHUB_OUTPUT"
+          fi
+
+  build-kernel:
     runs-on: ubuntu-22.04
     steps:
       - name: Checkout repository
         uses: actions/checkout@v7
         with:
           submodules: recursive
+
+      - name: Restore ccache
+        uses: actions/cache@v4
+        with:
+          path: ~/.ccache
+          key: ccache-herolte-${{ github.ref_name }}-${{ github.sha }}
+          restore-keys: |
+            ccache-herolte-${{ github.ref_name }}-
+            ccache-herolte-
 
       - name: Install build dependencies
         run: |
@@ -87,9 +126,12 @@ jobs:
           SUBARCH: arm64
           ANDROID_MAJOR_VERSION: q
           PLATFORM_VERSION: 10
+          CCACHE_DIR: ~/.ccache
+          CCACHE_MAXSIZE: 2G
         run: |
           make ARCH=arm64 CROSS_COMPILE=aarch64-linux-gnu- HOSTCFLAGS="-O2 -fcommon" herolte_ci_defconfig
-          make -j$(nproc --all) ARCH=arm64 CROSS_COMPILE=aarch64-linux-gnu- KBUILD_BUILD_USER=dpi KBUILD_BUILD_HOST=21DJFC15 HOSTCFLAGS="-O2 -fcommon" KCFLAGS="-mstrict-align -Wno-error -Wno-unused-variable -Wno-unused-function -Wno-int-conversion -Wno-incompatible-pointer-types"
+          make -j$(nproc --all) ARCH=arm64 CC="ccache aarch64-linux-gnu-gcc" CROSS_COMPILE=aarch64-linux-gnu- KBUILD_BUILD_USER=dpi KBUILD_BUILD_HOST=21DJFC15 HOSTCFLAGS="-O2 -fcommon" KCFLAGS="-mstrict-align -Wno-error -Wno-unused-variable -Wno-unused-function -Wno-int-conversion -Wno-incompatible-pointer-types"
+          ccache -s
 
       - name: Package AnyKernel3 ZIP
         run: |
@@ -130,6 +172,34 @@ jobs:
 
           cd AnyKernel3
           zip -r9 ../artifacts/HeroGrace-herolte-AnyKernel3.zip . -x ".git*" "README.md" "*placeholder"
+
+      - name: Upload Kernel AnyKernel3 Artifact
+        uses: actions/upload-artifact@v7
+        with:
+          name: HeroGrace-herolte-AnyKernel3-${{ github.sha }}
+          path: artifacts/HeroGrace-herolte-AnyKernel3.zip
+          if-no-files-found: warn
+
+      - name: Publish GitHub Pre-Release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          gh release create "build-${{ github.run_number }}" \
+            artifacts/HeroGrace-herolte-AnyKernel3.zip \
+            --title "HeroGrace herolte OneUI-8.5 #${{ github.run_number }}" \
+            --prerelease \
+            --notes "Commit: ${{ github.sha }}"
+
+  build-manager-apk:
+    needs: [detect-changes, build-kernel]
+    if: needs.detect-changes.outputs.build_apk == 'true'
+    runs-on: ubuntu-22.04
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v7
+
+      - name: Prepare artifacts directory
+        run: mkdir -p artifacts
 
       - name: Setup NDK r29 for ksud
         id: setup-ndk
@@ -353,13 +423,6 @@ jobs:
           strings /tmp/check_ksud.so | grep "uapi:"
           strings /tmp/check_ksud.so | grep -qE "uapi: [67]"
 
-      - name: Upload Kernel AnyKernel3 Artifact
-        uses: actions/upload-artifact@v7
-        with:
-          name: HeroGrace-herolte-AnyKernel3-${{ github.sha }}
-          path: artifacts/HeroGrace-herolte-AnyKernel3.zip
-          if-no-files-found: warn
-
       - name: Upload Manager APK Artifact
         uses: actions/upload-artifact@v7
         with:
@@ -367,14 +430,10 @@ jobs:
           path: artifacts/Ambatukam-Next.apk
           if-no-files-found: warn
 
-
-      - name: Publish GitHub Pre-Release
-        uses: softprops/action-gh-release@v2
-        with:
-          tag_name: build-${{ github.run_number }}
-          name: HeroGrace herolte OneUI-8.5 #${{ github.run_number }}
-          prerelease: true
-          generate_release_notes: false
-          files: |
-            artifacts/HeroGrace-herolte-AnyKernel3.zip
-            artifacts/Ambatukam-Next.apk
+      - name: Attach Manager APK to Pre-Release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          gh release upload "build-${{ github.run_number }}" \
+            artifacts/Ambatukam-Next.apk \
+            --clobber || true
