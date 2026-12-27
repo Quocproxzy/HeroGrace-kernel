@@ -4142,11 +4142,6 @@ int decon_doze_suspend(struct decon_device *decon)
 		}
 #endif
 	}
-	if (decon->pdata->out_type == DECON_OUT_DSI) {
-		pm_relax(decon->dev);
-		dev_warn(decon->dev, "pm_relax");
-	}
-
 	if (decon->pdata->psr_mode == DECON_MIPI_COMMAND_MODE) {
 		if (decon->pinctrl && decon->decon_te_off) {
 			if (pinctrl_select_state(decon->pinctrl, decon->decon_te_off)) {
@@ -4158,6 +4153,10 @@ int decon_doze_suspend(struct decon_device *decon)
 
 	decon->state = DECON_STATE_OFF;
 	decon->decon_doze = DECON_DOZE_STATE_DOZE_SUSPEND;
+	if (decon->pdata->out_type == DECON_OUT_DSI) {
+		pm_relax(decon->dev);
+		dev_warn(decon->dev, "pm_relax");
+	}
 err:
 	exynos_ss_printk("%s:state %d: active%d:-\n", __func__,
 				decon->state, pm_runtime_active(decon->dev));
