@@ -76,7 +76,7 @@ jobs:
           submodules: recursive
 
       - name: Restore ccache
-        uses: actions/cache@v4
+        uses: actions/cache@v6
         with:
           path: ~/.ccache
           key: ccache-herolte-${{ github.ref_name }}-${{ github.sha }}
@@ -208,13 +208,13 @@ jobs:
           ndk-version: r29
 
       - name: Setup Java 21 for Manager APK
-        uses: actions/setup-java@v5
+        uses: actions/setup-java@v6
         with:
           distribution: temurin
           java-version: 21
 
       - name: Setup Gradle
-        uses: gradle/actions/setup-gradle@v5
+        uses: gradle/actions/setup-gradle@v6
 
 
       - name: Build Ambatukam-Next.apk (KernelSU-Next dev UAPI 6)
