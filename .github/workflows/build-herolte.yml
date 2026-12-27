@@ -143,22 +143,15 @@ jobs:
           . tools/ak3-core.sh;
           dump_boot;
           write_boot;
-          if [ -f apk/ambatukam-manager.apk ]; then
-            if [ -d /sdcard/Download ] && [ -w /sdcard/Download ]; then
-              cp -f apk/ambatukam-manager.apk /sdcard/Download/ambatukam-manager.apk && ui_print "APK saved to /sdcard/Download/ambatukam-manager.apk";
-            elif [ -d /data/media/0/Download ] && [ -w /data/media/0/Download ]; then
-              cp -f apk/ambatukam-manager.apk /data/media/0/Download/ambatukam-manager.apk && ui_print "APK saved to /sdcard/Download/ambatukam-manager.apk";
-            fi;
-          fi;
           EOF
 
           cd AnyKernel3
           zip -r9 ../artifacts/HeroGrace-herolte-AnyKernel3.zip . -x ".git*" "README.md" "*placeholder"
 
-      - name: Upload Raw Kernel AnyKernel3 Artifact
+      - name: Upload Kernel AnyKernel3 Artifact
         uses: actions/upload-artifact@v7
         with:
-          name: kernel-anykernel3-raw
+          name: HeroGrace-herolte-AnyKernel3-${{ github.sha }}
           path: artifacts/HeroGrace-herolte-AnyKernel3.zip
           if-no-files-found: error
 
@@ -401,37 +394,24 @@ jobs:
           path: artifacts/ambatukam-manager-33355.apk
           if-no-files-found: error
 
-  package-bundle:
+  publish-release:
     needs: [build-kernel, build-manager-apk]
     runs-on: ubuntu-22.04
     steps:
-      - name: Download Raw Kernel AnyKernel3
+      - name: Download Kernel AnyKernel3
         uses: actions/download-artifact@v7
         with:
-          name: kernel-anykernel3-raw
-          path: bundle
+          name: HeroGrace-herolte-AnyKernel3-${{ github.sha }}
+          path: artifacts
 
       - name: Download Manager APK
         uses: actions/download-artifact@v7
         with:
           name: ambatukam-manager-33355-${{ github.sha }}
-          path: bundle/apk
+          path: artifacts
 
-      - name: Inject APK into AnyKernel3 ZIP
-        run: |
-          mkdir -p bundle/apk_stage/apk artifacts
-          cp -f bundle/apk/ambatukam-manager-33355.apk bundle/apk_stage/apk/ambatukam-manager.apk
-          cp -f bundle/HeroGrace-herolte-AnyKernel3.zip artifacts/HeroGrace-herolte-AnyKernel3.zip
-          cp -f bundle/apk/ambatukam-manager-33355.apk artifacts/ambatukam-manager-33355.apk
-          (cd bundle/apk_stage && zip -r9 "$GITHUB_WORKSPACE/artifacts/HeroGrace-herolte-AnyKernel3.zip" apk/ambatukam-manager.apk)
-          ls -lh artifacts/
-
-      - name: Upload Final Bundled AnyKernel3 Artifact
-        uses: actions/upload-artifact@v7
-        with:
-          name: HeroGrace-herolte-AnyKernel3-${{ github.sha }}
-          path: artifacts/HeroGrace-herolte-AnyKernel3.zip
-          if-no-files-found: error
+      - name: List Release Files
+        run: ls -lh artifacts/
 
       - name: Publish GitHub Pre-Release
         env:
@@ -443,4 +423,4 @@ jobs:
             artifacts/ambatukam-manager-33355.apk \
             --title "HeroGrace herolte OneUI-8.5 #${{ github.run_number }}" \
             --prerelease \
-            --notes "Commit: ${{ github.sha }} (bundled kernel + com.ambatukam.manager 33355)"
+            --notes "Commit: ${{ github.sha }} (separate kernel + com.ambatukam.manager 33355)"
