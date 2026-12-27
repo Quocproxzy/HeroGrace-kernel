@@ -96,7 +96,6 @@ CONFIG_PM_SLEEP_DEBUG=y
 # CONFIG_MSDOS_FS is not set
 # CONFIG_EXT2_FS is not set
 # CONFIG_EXFAT_FS is not set
-# CONFIG_MPTCP is not set
 # CONFIG_IP_PNP is not set
 # CONFIG_PHONET is not set
 # CONFIG_KSM is not set
