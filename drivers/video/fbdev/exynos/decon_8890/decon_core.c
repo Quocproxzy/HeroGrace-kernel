@@ -3983,6 +3983,12 @@ int decon_doze_enable(struct decon_device *decon)
 		if (ret) {
 			decon_err("starting stream failed for %s\n",
 					decon->output_sd->name);
+			pm_relax(decon->dev);
+#if defined(CONFIG_PM_RUNTIME)
+			pm_runtime_put_sync(decon->dev);
+#else
+			decon_runtime_suspend(decon->dev);
+#endif
 			goto exit_doze_enable;
 		}
 	}
@@ -4088,7 +4094,8 @@ int decon_doze_suspend(struct decon_device *decon)
 
 	mutex_lock(&decon->output_lock);
 
-	if (decon->state == DECON_STATE_OFF) {
+	if (decon->state == DECON_STATE_OFF || !pm_runtime_active(decon->dev)) {
+		decon->state = DECON_STATE_OFF;
 		decon_info("decon%d already disabled\n", decon->id);
 		ret = -EEXIST;
 		goto err;
@@ -4138,6 +4145,8 @@ int decon_doze_suspend(struct decon_device *decon)
 		if (ret) {
 			decon_err("stopping stream failed for %s\n",
 					decon->output_sd->name);
+			decon->state = DECON_STATE_OFF;
+			pm_relax(decon->dev);
 			goto err;
 		}
 #endif
